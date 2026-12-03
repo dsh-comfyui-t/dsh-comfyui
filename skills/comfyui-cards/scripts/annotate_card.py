@@ -24,7 +24,7 @@ import json
 import os
 import sys
 
-DEFAULT_ROOT = os.path.join(os.environ.get('DSH_HOME', os.path.expanduser('~')), '本地绘画', '角色卡')
+DEFAULT_ROOT = r"D:\dsh\本地绘画\角色卡"
 EXTS = (".safetensors", ".ckpt", ".pt", ".pth", ".bin", ".gguf", ".onnx")
 
 

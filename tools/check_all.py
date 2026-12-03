@@ -1,13 +1,16 @@
 # -*- coding: utf-8 -*-
 """一条命令跑全套检查。CI 用它，本地改完也用它。
 
+0.9 起前端是 ESM（src/**/*.mjs -> tools/build.mjs -> lib/client.js），
+旧的「拼接片段语法检查 / test_theme / test_views」随 lib/*.js 一起退役，
+它们覆盖的渲染与数据契约并进了 plugin/tests/ 的 19 道门禁。
+
 检查项：
-  1. 所有 .js 的 node --check（语法）
-  2. 所有 .py 的 py_compile（语法）
-  3. lib/client.js 与 lib/*.js 源模块是否一致（build_client --check）
-  4. hook 依赖数组的 TDZ（依赖渲染时立即求值，比声明早就是 ReferenceError）
-  5. test_theme：主题调色板与 resolveTheme 的单测
-  6. test_views：视角 applyView / detectView 的单测
+  1. JS 语法      lib/client.js、lib/index.js
+  2. Python 语法  plugin/*.py、plugin/py/**/*.py、plugin/aline_mods/*.py
+  3. 构建一致性   tools/build.mjs --check（产物与 src 是否同步）
+  4. 包名一致性   tools/check_naming.py
+  5. 全套门禁     plugin/tests/run-all.mjs（19 道）
 
 用法：
     python tools/check_all.py
@@ -38,43 +41,50 @@ def run(label, cmd, cwd=None, expect_zero=True):
     return r
 
 
+def py_files():
+    """plugin 下所有 .py，排除 _archive、__pycache__。"""
+    out = []
+    for root, dirs, files in os.walk(PLUGIN):
+        dirs[:] = [d for d in dirs if d not in ('__pycache__', '_archive', 'work', '.build-backup')]
+        for f in files:
+            if f.endswith('.py'):
+                out.append(os.path.join(root, f))
+    return sorted(out)
+
+
 def main():
+    global ok
     print('=== 1. JS 语法 ===')
-    # app 系列源码是**拼接片段**而不是独立 ES 模块：app-library.js 里有顶层 return，
-    # app-console.js 的花括号要和 app.js 合起来才平衡。单独 node --check 必然报错，
-    # 它们的语法正确性由第 3 项（client.js 与源一致 + client.js 自身 --check）覆盖。
-    FRAGMENTS = {'app-util.js', 'app-branch.js', 'app-registry.js', 'app-css.js', 'app-ui.js',
-                 'app-tutorial.js', 'app-preview.js', 'app-console.js', 'app-library.js'}
-    for f in sorted(os.listdir(os.path.join(PLUGIN, 'lib'))):
-        if not f.endswith('.js'):
-            continue
-        if f in FRAGMENTS:
-            print('  SKIP %s（拼接片段，随 client.js 一并校验）' % f)
-            continue
-        run(f, ['node', '--check', os.path.join(PLUGIN, 'lib', f)])
+    libdir = os.path.join(PLUGIN, 'lib')
+    for f in sorted(os.listdir(libdir)):
+        if f.endswith('.js'):
+            run(f, ['node', '--check', os.path.join(libdir, f)])
 
     print('=== 2. Python 语法 ===')
-    for f in sorted(os.listdir(PLUGIN)):
-        if f.endswith('.py'):
-            run(f, [sys.executable, '-c',
-                    'import py_compile,sys; py_compile.compile(sys.argv[1], doraise=True)',
-                    os.path.join(PLUGIN, f)])
+    pys = py_files()
+    bad = []
+    for f in pys:
+        r = subprocess.run([sys.executable, '-c',
+                            'import py_compile,sys; py_compile.compile(sys.argv[1], doraise=True)',
+                            f], capture_output=True, text=True, encoding='utf-8', errors='replace')
+        if r.returncode != 0:
+            bad.append((os.path.relpath(f, PLUGIN), (r.stderr or '').strip().splitlines()[-1:] ))
+    if bad:
+        ok = False
+        print('  FAIL %d / %d 个 .py 语法错' % (len(bad), len(pys)))
+        for rel, err in bad[:8]:
+            print('       %s  %s' % (rel, err))
+    else:
+        print('  OK   %d 个 .py 全部通过' % len(pys))
 
     print('=== 3. client.js 与源一致 ===')
-    run('build_client --check', ['node', 'tools/build_client.mjs', '--check'], cwd=PLUGIN)
+    run('build.mjs --check', ['node', 'tools/build.mjs', '--check'], cwd=PLUGIN)
 
-    print('=== 3b. 包名一致性 ===')
+    print('=== 4. 包名一致性 ===')
     run('check_naming', [sys.executable, os.path.join(TOOLS, 'check_naming.py')])
 
-    print('=== 4. TDZ ===')
-    run('check_tdz', [sys.executable, os.path.join(TOOLS, 'check_tdz.py'),
-                      os.path.join(PLUGIN, 'lib', 'app.js')])
-
-    print('=== 5. 主题单测 ===')
-    run('test_theme', ['node', os.path.join(TOOLS, 'test_theme.mjs')])
-
-    print('=== 6. 视角单测 ===')
-    run('test_views', ['node', os.path.join(TOOLS, 'test_views.mjs')])
+    print('=== 5. 全套门禁（plugin/tests/run-all.mjs）===')
+    run('tests/run-all', ['node', 'tests/run-all.mjs'], cwd=PLUGIN)
 
     print()
     print('结论:', '全部通过' if ok else '有失败项')

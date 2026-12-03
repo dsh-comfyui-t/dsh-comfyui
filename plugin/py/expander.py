@@ -152,6 +152,7 @@ from sidecar_comfy import (
     _comfy_exe,
     Comfy,
     StartupCancelled,
+    kill_managed_comfy,
 )
 
 # 启动进度 / 取消 / 后台日志（2026-10-31）
@@ -254,6 +255,7 @@ from sidecar_cards import (
     _stage_lllite_weights,
     _lllite_asset_add,
     _lllite_resolve,
+    stage_init_image,
 )
 
 # 卡包打包与拆包在 sidecar_pack.py（0.5.4 起）
@@ -353,6 +355,20 @@ except Exception as _aline_err:  # 移植模块坏了不能让整个 sidecar 起
     ALINE = None
     print('[aline] 模块导入失败，A 线路由将返回 503:', _aline_err)
 
+# 预览版实验能力的侧车路由（prv 五件套）。同一原则：缺件降级，不阻断启动。
+try:
+    import pv_routes as PV
+    import pv_support
+    from pv_methods import PvMixin
+except Exception as _pv_err:
+    PV = None
+    pv_support = None
+
+    class PvMixin(object):
+        pass
+
+    print('[pv] 实验模块导入失败，预览版卡片将不可用:', _pv_err)
+
 from sidecar_auth import (
     _LOCAL_ORIGIN_RE,
     _LAN_ORIGIN_RE,
@@ -389,7 +405,93 @@ COMFY = Comfy()
 # 请求体上限分档：普通 JSON 接口与二进制上传分开，避免小接口也吃 256MB
 MAX_BODY = 8 << 20            # /expand /cards/write /lllite /config/* ...
 MAX_BODY_UPLOAD = 1024 << 20  # 卡包二进制上传：上限 1GB（unpack 是边收边落盘的流式写法，不吃内存）
-UPLOAD_PATHS = ('/stylecards/unpack', '/cards/import', '/cards/selfcontained', '/loras/import')
+UPLOAD_PATHS = ('/stylecards/unpack', '/cards/import', '/cards/selfcontained', '/loras/import', '/references')
+
+
+# ============================================================================
+# 提示词代填信箱（0.10.0）
+#
+# 外部（agent / 脚本）把一段 pos/neg 投递进来，前端轮询取走并填进输入框。
+# 侧车进程内存里放一份，同时落盘到 WORK_DIR/prompt-pending.json，
+# 侧车重启也不会丢掉还没被取走的那条。
+#
+# 语义是「取走即删」：GET 读到并返回后立刻清空。前端只有一个轮询者，
+# 不会两边抢同一条；万一漏取，下次投递直接覆盖。
+# ============================================================================
+_PENDING_LOCK = threading.Lock()
+# 2026-11-28：投递即通知，前端不再 3 秒轮询。
+# 复用同一把锁做条件变量——put 时 notify_all，/prompt/events 的 SSE 线程 wait 醒来就推。
+_PENDING_COND = threading.Condition(_PENDING_LOCK)
+_PENDING_FILE = os.path.join(WORK_DIR, 'prompt-pending.json')
+
+
+def _pending_read():
+    if os.path.isfile(_PENDING_FILE):
+        try:
+            with open(_PENDING_FILE, encoding='utf-8') as f:
+                d = json.load(f)
+            if isinstance(d, dict) and (d.get('pos') or d.get('neg')):
+                return d
+        except Exception:
+            pass
+    return None
+
+
+def _pending_write(item):
+    tmp = _PENDING_FILE + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump(item, f, ensure_ascii=False)
+    os.replace(tmp, _PENDING_FILE)
+
+
+def _pending_clear():
+    try:
+        if os.path.isfile(_PENDING_FILE):
+            os.remove(_PENDING_FILE)
+    except Exception:
+        pass
+
+
+def _pending_take():
+    """取走并清空。返回 item 或 None。"""
+    with _PENDING_LOCK:
+        item = _pending_read()
+        if item:
+            _pending_clear()
+        return item
+
+
+def _pending_take_blocking(timeout):
+    """等到有投递（或被 notify）或超时，然后取走。
+
+    SSE 连接每轮调一次：没投递就挂在这儿，CPU 零消耗；投递进来立刻返回。
+    超时返回 None，调用方发一行 keepalive 防止中间层掐连接。
+    """
+    with _PENDING_COND:
+        if not _pending_read():
+            _PENDING_COND.wait(timeout)
+        item = _pending_read()
+        if item:
+            _pending_clear()
+        return item
+
+
+def _pending_put(body):
+    pos = str((body or {}).get('pos') or '').strip()
+    neg = str((body or {}).get('neg') or '').strip()
+    if not pos and not neg:
+        raise ValueError('pos 和 neg 都是空的，没什么可填')
+    item = {
+        'pos': pos[:20000],
+        'neg': neg[:20000],
+        'source': str((body or {}).get('source') or 'agent')[:120],
+        'ts': int(time.time()),
+    }
+    with _PENDING_COND:
+        _pending_write(item)
+        _PENDING_COND.notify_all()
+    return item
+
 
 
 
@@ -445,7 +547,7 @@ def _reveal_card_target(path, kind):
         return (False, str(e), want)
 
 
-class H(BaseHTTPRequestHandler):
+class H(PvMixin, BaseHTTPRequestHandler):
     routes = []
 
     def _cors(self):
@@ -483,6 +585,45 @@ class H(BaseHTTPRequestHandler):
         if not _auth_ok(self, p):
             self._json(401, {'ok': False, 'error': 'missing or bad X-Console-Token'})
             return
+        if p == '/prompt/events':
+            # 2026-11-28：投递即通知（SSE）。取代前端 3 秒一轮的 GET /prompt/pending。
+            # 连上先补一条：页面在断线/刷新期间投递的那条不能丢。
+            # 之后每轮阻塞在 _pending_take_blocking 上，没投递就 20 秒发一行 keepalive。
+            # 前端用 fetch + ReadableStream 读（不是 EventSource）—— 因为要带
+            # X-Console-Client 头过鉴权，而 EventSource 设不了自定义头。
+            self.protocol_version = 'HTTP/1.1'
+            try:
+                self.send_response(200)
+                self.send_header('Content-Type', 'text/event-stream; charset=utf-8')
+                self.send_header('Cache-Control', 'no-cache, no-store')
+                self.send_header('Connection', 'close')
+                self.send_header('X-Accel-Buffering', 'no')
+                self._cors()
+                self.end_headers()
+                first = _pending_take()
+                if first:
+                    self.wfile.write(('data: ' + json.dumps(first, ensure_ascii=False) + '\n\n').encode('utf8'))
+                    self.wfile.flush()
+                while True:
+                    it = _pending_take_blocking(20)
+                    if it:
+                        self.wfile.write(('data: ' + json.dumps(it, ensure_ascii=False) + '\n\n').encode('utf8'))
+                    else:
+                        self.wfile.write(b': keepalive\n\n')
+                    self.wfile.flush()
+            except (BrokenPipeError, ConnectionResetError, OSError):
+                pass
+            return
+        if p == '/prompt/pending':
+            # 轮询取走即删（SSE 上线后只留给诊断/兜底用）。
+            # ?peek=1 只读不清 —— 排查时用，否则一条用来诊断的 GET 就会把投递吃掉，
+            # 界面那边永远取到 null，看起来像"没填"，其实是验证命令抢走了。
+            if 'peek=1' in (self.path or ''):
+                with _PENDING_LOCK:
+                    self._json(200, {'ok': True, 'item': _pending_read()})
+            else:
+                self._json(200, {'ok': True, 'item': _pending_take()})
+            return
         if p == '/stylecards/packed':
             self._json(200, _stylecards_packed())
             return
@@ -508,7 +649,9 @@ class H(BaseHTTPRequestHandler):
                 'tokenRequired': _token_required(),
             })
             return
-        if p == '/health':
+        if p == '/feature-check':
+            self._json(200, pv_support.feature_check())
+        elif p == '/health':
             # 前端（A-alpha 移植块 verifySidecarHealth）按 apiVersion 校验 Sidecar 能力。
             # 8199 通过 sidecar_preview 透明代理提供了 A 线 v15 的全部路由，所以如实声明 15；
             # service / sidecarPort / instanceId 三个字段缺一个，前端就整块不认。
@@ -584,7 +727,7 @@ class H(BaseHTTPRequestHandler):
                 self.send_response(200)
                 self.send_header('Content-Type', 'application/octet-stream')
                 self.send_header('Content-Length', str(_sz))
-                # 中文文件名（软萌.safetensors / <画风卡>-…）必须用 RFC 5987 的 filename*
+                # 中文文件名（<角色LoRA>.safetensors / <画风卡>-…）必须用 RFC 5987 的 filename*
                 self.send_header('Content-Disposition',
                                  "attachment; filename*=UTF-8''%s" % urllib.parse.quote(_bn))
                 self._cors()
@@ -721,7 +864,11 @@ class H(BaseHTTPRequestHandler):
                 result = ALINE._scan_outputs((q.get('limit') or ['1000'])[0], (q.get('offset') or ['0'])[0],
                                        **({'cancel_event': event} if event is not None else {}))
                 self._json(200, result)
-            except ModelTaskCancelled as ex:
+            except ALINE.ModelTaskCancelled as ex:
+                # 2026-11-28：这里原来写的是裸 ModelTaskCancelled —— 它只存在于
+                # sidecar_aline 命名空间（本文件 L1271 用的是正确写法 ALINE.ModelTaskCancelled），
+                # 于是 except 子句求值时自己抛 NameError，异常直接穿出 do_GET，
+                # 客户端收到的是连接被掐断而不是 409。
                 self._json(409, {'error': str(ex), 'cancelled': True})
             except (ValueError, OSError) as ex:
                 self._json(400, {'error': str(ex)})
@@ -730,7 +877,12 @@ class H(BaseHTTPRequestHandler):
                     ALINE._finish_model_task(request_id, event)
         elif p == '/comfy/online':
             # UI 轮询专用：只检测 ComfyUI API，避免队列接口阻塞导致状态误判。
-            self._json(200, {'running': COMFY.running()})
+            # 顺带给出跨域判定：服务在跑但浏览器连不上，多半是它由外部启动、没带 CORS 头。
+            _run = COMFY.running()
+            _out = {'running': _run}
+            if _run:
+                _out['cors'] = COMFY.cors()
+            self._json(200, _out)
         elif p == '/comfy/startup':
             # 启动进度轮询（GET，每秒一次）：阶段文字 + PID + 耗时 + 后台日志增量。
             # 注意：前端用 jget 打这个端点，所以必须挂在 do_GET 分支里。
@@ -760,6 +912,8 @@ class H(BaseHTTPRequestHandler):
             self._dictionary_request('GET', p)
         elif p.startswith('/online/'):
             self._online_request('GET', p)
+        elif PV is not None and PV.handle_get(self, p):
+            return
         else:
             self._json(404, {'error': 'not found'})
 
@@ -775,6 +929,18 @@ class H(BaseHTTPRequestHandler):
         limit = MAX_BODY_UPLOAD if p in UPLOAD_PATHS else MAX_BODY
         if n > limit:
             self._json(413, {'ok': False, 'error': 'body 过大: %d 字节（该接口上限 %d）' % (n, limit)})
+            return
+        if p == '/references':
+            # 参考图是裸 PNG（不是 JSON），必须在下面的通用 JSON 读取之前截住。
+            # 2026-11-28：原来只在 PV.handle_post 返回真时才 return —— 一旦 PV 没加载起来
+            # （pv_routes 导入失败）或它判 falsy，就会继续往下走到通用 body 读取
+            # self.rfile.read(n)，而这段 body 可能已被消费，该请求线程就阻塞到超时。
+            # 现在无论如何都在这条分支收口。
+            if PV is None:
+                self._json(503, {'ok': False, 'error': '预览路由模块未加载，参考图接口不可用'})
+                return
+            if not PV.handle_post(self, p, None, n):
+                self._json(404, {'ok': False, 'error': 'not found'})
             return
         if p == '/stylecards/unpack':
             auto = 'auto=1' in (self.path or '')
@@ -810,6 +976,16 @@ class H(BaseHTTPRequestHandler):
             self._json(400, {'ok': False, 'error': 'body 必须是 JSON 对象'})
             return
 
+        if p == '/prompt/pending':
+            # 外部投递口：把 pos/neg 存起来，前端下次轮询取走（取走即删）
+            try:
+                item = _pending_put(body)
+            except ValueError as e:
+                self._json(400, {'ok': False, 'error': str(e)})
+                return
+            self._json(200, {'ok': True, 'item': item})
+            return
+
         if p == '/cards/validate':
             self._json(200, _card_validate(body))
             return
@@ -825,7 +1001,15 @@ class H(BaseHTTPRequestHandler):
                 return
             blob_list = plan.get('blobs') or []
             head_bytes = plan.get('header') or b''
-            total = len(head_bytes) + sum(os.path.getsize(x) for x in blob_list)
+            # 2026-11-28：原来直接 sum(os.path.getsize(x) for x in blob_list)。任一 blob
+            # 在打包规划之后被删掉、或被别的进程独占，就会抛 FileNotFoundError / OSError，
+            # 而这一段没有 try —— 异常直接穿出 do_POST，客户端收到的是连接被掐断，
+            # 前端连「哪个文件不见了」都看不到。
+            try:
+                total = len(head_bytes) + sum(os.path.getsize(x) for x in blob_list)
+            except OSError as e:
+                self._json(500, {'ok': False, 'error': '卡包写出失败，源文件不可读: %s' % e})
+                return
             meta['bytes'] = total
             if bool(body.get('toDisk')):
                 d_out = _pack_out_dir()
@@ -886,6 +1070,14 @@ class H(BaseHTTPRequestHandler):
             return
         if p == '/lllite/assets/add':
             self._json(200, _lllite_asset_add(body or {}))
+            return
+        if p == '/comfy/stage-init':
+            # 图生图的初始图：从历史选（给 path）或前端上传（给 b64），铺到 ComfyUI input/dsh_init。
+            # LoadImage 只认 input 目录里的短名，所以这一步不能省。
+            try:
+                self._json(200, stage_init_image(body or {}))
+            except Exception as e:
+                self._json(400, {'ok': False, 'error': str(e)})
             return
         if p == '/lllite/stage':
             # 把控制图与 LLLite 权重摆到 ComfyUI 能看见的位置，返回可写进 graph 的短名。
@@ -1117,8 +1309,18 @@ class H(BaseHTTPRequestHandler):
                 self._json(503, {'error': str(ex)})
         elif p in ('/outputs/preview-targets','/outputs/add-preview','/models/previews/manage'):
             try:
-                fn={'/outputs/preview-targets':_output_preview_targets,'/outputs/add-preview':_add_output_preview,'/models/previews/manage':_manage_model_preview}[p]
-                self._json(200,fn(body))
+                # 2026-11-28：这三个名字只存在于 sidecar_aline 命名空间，原来裸写会在
+                # 构造字典时抛 NameError，被下面兜成 503 —— 面板上只看到「预览设置没反应」。
+                # 另外 _manage_model_preview 至今没有实现，用 getattr 兜住并明确回 501。
+                _name = {'/outputs/preview-targets': '_output_preview_targets',
+                         '/outputs/add-preview': '_add_output_preview',
+                         '/models/previews/manage': '_manage_model_preview'}[p]
+                fn = getattr(ALINE, _name, None)
+                if fn is None:
+                    raise NotImplementedError('模型预览管理接口尚未实现：' + _name)
+                self._json(200, fn(body))
+            except NotImplementedError as ex:
+                self._json(501, {'error': str(ex)})
             except (ValueError,OSError) as ex:self._json(400,{'error':str(ex)[:600]})
             except Exception as ex:self._json(503,{'error':str(ex)[:600]})
         elif p == '/outputs/save-temp':
@@ -1192,6 +1394,8 @@ class H(BaseHTTPRequestHandler):
             self._online_request('POST' , p, body)
         elif p.startswith('/dictionary/'):
             self._dictionary_request('POST', p, body)
+        elif PV is not None and PV.handle_post(self, p, body, n):
+            return
         else:
             self._json(404, {'error': 'not found'})
 
@@ -1214,7 +1418,7 @@ class H(BaseHTTPRequestHandler):
             self._json(404,{'error':'not found'}); return
         try:
             n=int(self.headers.get('Content-Length') or 0)
-            if not 0<=n<=self.MAX_BODY:
+            if not 0<=n<=MAX_BODY:
                 self._json(413,{'error':'request body too large'}); return
             body=json.loads(self.rfile.read(n) or b'{}')
             if not isinstance(body,dict): raise ValueError('expected JSON object')
@@ -1335,12 +1539,60 @@ def _acquire_singleton(port):
         return True              # 非 Windows 或 ctypes 不可用：退化为无锁
 
 
+def _watch_parent():
+    """父进程（DSH）一没了就退出本进程。
+
+    用户 2026-11-28 要求「ComfyUI 何时启停由用户决定，DSH 关闭时跟随关闭」。
+    DSH 用 detached 方式 spawn 侧车，父进程退出时 Windows 不会连带杀子进程，
+    所以这里主动盯 DSH 的 pid：句柄一 signaled（父已退出）就立刻 os._exit。
+    退出后 Job 句柄由系统回收 -> KILL_ON_JOB_CLOSE -> ComfyUI 一起被收掉。
+    没传 DSH_PARENT_PID（手工起侧车调试）时什么都不做。
+    """
+    ppid = (os.environ.get('DSH_PARENT_PID') or '').strip()
+    if os.name != 'nt' or not ppid.isdigit() or int(ppid) <= 4:
+        return
+    try:
+        import ctypes
+        k32 = ctypes.WinDLL('kernel32', use_last_error=True)
+        h = k32.OpenProcess(0x00100000, False, int(ppid))   # SYNCHRONIZE
+        if not h:
+            return
+        while True:
+            r = k32.WaitForSingleObject(h, 3000)
+            if r == 0:                                      # WAIT_OBJECT_0：父进程已退出
+                try:
+                    print('[lifecycle] 父进程 %s 已退出，开始收尾' % ppid, flush=True)
+                except Exception:
+                    pass
+                # 2026-11-29：Job 的 KILL_ON_JOB_CLOSE 在真机上至少没兜住过一次 ——
+                # 11-28 17:21 起的 ComfyUI 成了孤儿，父进程 31512 退出后它还占着显存
+                # 到第二天，期间 DSH 重启了两次都没把它带走。os._exit 会跳过一切清理，
+                # 所以先主动收尾再退；best-effort，失败也照退（不能卡住 DSH 关闭）。
+                try:
+                    killed = kill_managed_comfy('DSH 退出')
+                    if not killed:
+                        print('[lifecycle] 退出收尾：没有需要收掉的 ComfyUI 进程', flush=True)
+                except Exception as e:
+                    try:
+                        print('[lifecycle] 退出收尾异常（照常退出）: %r' % (e,), flush=True)
+                    except Exception:
+                        pass
+                os._exit(0)
+    except Exception:
+        return
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--port', type=int, default=CFG['sidecarPort'])
     ap.add_argument('--no-watch', action='store_true', help='关掉闲置自动卸载')
     a = ap.parse_args()
     H.routes = load_routes()
+    # 跟着 DSH 走：父进程一没就退出（进而由 Job 收掉 ComfyUI）
+    try:
+        threading.Thread(target=_watch_parent, name='watch-parent', daemon=True).start()
+    except Exception:
+        pass
 
     if not _acquire_singleton(a.port):
         print('已有 sidecar 实例持有 :%d 的单实例锁，本次直接退出（不重复起）' % a.port)
@@ -1355,6 +1607,15 @@ def main():
     except OSError as e:
         print('端口 %d 绑不上（%s），退出' % (a.port, e))
         return 0
+
+    # 真实监听端口回写：pv_* 模块的 _bound_port() 靠它拼本机编辑器 URL
+    # （--port 0 时实际端口由系统分配，不能沿用 a.port）
+    global BOUND_PORT
+    BOUND_PORT = int(srv.server_address[1])
+    try:
+        pv_support.BOUND_PORT = BOUND_PORT
+    except Exception:
+        pass
 
     print('DSH sidecar @ http://127.0.0.1:%d  (v%s · configVersion %d)'
           % (a.port, VERSION_LOADED or '?', CONFIG_VERSION))

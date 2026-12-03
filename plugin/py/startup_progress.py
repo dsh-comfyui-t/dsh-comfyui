@@ -147,12 +147,6 @@ class StartupTracker:
             if pid is not None:
                 it['pid'] = pid
 
-    def set_pid(self, attempt_id, pid):
-        with self._lock:
-            it = self._get(attempt_id)
-            if it:
-                it['pid'] = pid
-
     def finish(self, attempt_id, ok, message=''):
         with self._lock:
             it = self._get(attempt_id)

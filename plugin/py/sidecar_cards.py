@@ -12,6 +12,7 @@ import math
 import os
 import re
 import shutil
+import threading
 import time
 
 from sidecar_state import (
@@ -24,6 +25,32 @@ from sidecar_util import (
     _sha256_file,
     _slug,
 )
+
+
+def _write_json_atomic(path, obj):
+    """原子写 JSON：先写同目录临时文件，再 os.replace 换过去。
+
+    2026-11-28 加。原来两处都是 open(path, 'w') 直接覆盖 ——
+    ① ThreadingHTTPServer 下并发导入两张卡时，两个写者会互相读到只写了一半的文件，
+       json.load 抛错，L208 / L417 那条「assets.json 损坏，已中止以免覆盖」直接把
+       整次导入废掉；
+    ② 更要命的是读方（面板轮询 _cond/assets.json）恰好落在写的中途，会看到 0 字节
+       或被截断的 JSON，控制图面板静默掉光所有条目。
+    os.replace 在同一分区上是原子的，读方要么看到旧全文、要么看到新全文。
+    """
+    tmp = '%s.tmp-%d-%d' % (path, os.getpid(), threading.get_ident())
+    try:
+        with open(tmp, 'w', encoding='utf-8', newline='') as fh:
+            json.dump(obj, fh, ensure_ascii=False, indent=2)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp, path)
+    finally:
+        try:
+            if os.path.exists(tmp):
+                os.remove(tmp)
+        except OSError:
+            pass
 
 
 def _cards_scan(d):
@@ -163,8 +190,24 @@ def _cards_write(body):
 # 原则：宁可吵，不许哑——任何缺件都必须带 reason 回给面板。
 
 def _lllite_root(d=None):
+    """解析 LLLite 资源根目录。
+
+    0.9.0：这里原来是 `if d: return d` —— 直接信任请求体里的目录。配合
+    /cards/selfcontained 那条「把目录下的 _cond/assets.json 里的 file 读出来
+    原样打包」的路径，只要能在任意目录里放一个 JSON，就能把盘上任意文件
+    base64 出去（本地越权读）。所以传进来的目录必须落在 cardsDir 之内。
+    """
     if d:
-        return d
+        want = os.path.abspath(str(d))
+        base = os.path.abspath(str((CFG.get('cardsDir') if isinstance(CFG, dict) else '') or ''))
+        if not base:
+            return ''          # 没配 cardsDir 时不接受外部目录
+        try:
+            if os.path.commonpath([want, base]) != base:
+                return ''
+        except ValueError:
+            return ''          # 不同盘符
+        return want
     return (CFG.get('cardsDir') or '') if isinstance(CFG, dict) else ''
 
 
@@ -239,8 +282,7 @@ def _cards_import(body):
             w, h = _png_size(_fh.read())
         assets[aid] = {'file': '_cond/' + nm, 'sha256': _sha256_file(dst), 'w': w, 'h': h,
                        'framing': str((pr or {}).get('framing') or ''), 'source': '卡内嵌入'}
-    with open(ap, 'w', encoding='utf-8', newline='') as fh:
-        json.dump(assets, fh, ensure_ascii=False, indent=2)
+    _write_json_atomic(ap, assets)
     return {'ok': True, 'written': done, 'skipped': skipped, 'bad': bad,
             'weights': sorted((cond.get('weights') or {}).keys()), 'dir': root}
 
@@ -315,6 +357,60 @@ def _stage_control_image(root, asset):
     return 'dsh_lllite/' + name
 
 
+def stage_init_image(body):
+    """图生图的初始图 → ComfyUI input/dsh_init/<name>，返回 LoadImage 认的相对路径。
+
+    为什么要铺到 input：ComfyUI 的 LoadImage 只认自己的 input 目录，给别的绝对路径一律 400。
+
+    两个来源：
+      body['path']  输出目录里的图（「从历史选」）—— 必须落在 config.json 的 outputDir 内，
+                    否则这个口子就成了"读本机任意文件"的通道
+      body['b64']   前端上传的图（base64，允许带 data:image/... 前缀）
+    """
+    import base64
+    raw = None
+    src = str(body.get('path') or '').strip()
+    if src:
+        out_dir = ''
+        if isinstance(CFG, dict):
+            out_dir = os.path.abspath(str(CFG.get('outputDir') or ''))
+        if not out_dir:
+            raise RuntimeError('config.json 里没配 outputDir，不能从历史选图')
+        full = os.path.abspath(src)
+        if not (full == out_dir or full.startswith(out_dir + os.sep)):
+            raise RuntimeError('只能选输出目录里的图')
+        if not os.path.isfile(full):
+            raise RuntimeError('文件不存在: %s' % full)
+        with open(full, 'rb') as f:
+            raw = f.read()
+        name = os.path.basename(full)
+    else:
+        b64 = str(body.get('b64') or '')
+        if not b64:
+            raise RuntimeError('没有图：要么给 path，要么给 b64')
+        if ',' in b64[:80]:
+            b64 = b64.split(',', 1)[1]
+        try:
+            raw = base64.b64decode(b64, validate=False)
+        except Exception as e:
+            raise RuntimeError('base64 解不开: %s' % e)
+        name = str(body.get('name') or 'upload.png')
+    if not raw:
+        raise RuntimeError('图是空的')
+    if len(raw) > (48 << 20):
+        raise RuntimeError('图太大（>48MB）')
+    name = re.sub(r'[^A-Za-z0-9._-]', '_', name) or 'init.png'
+    if not name.lower().endswith(('.png', '.jpg', '.jpeg', '.webp')):
+        name += '.png'
+    dst_dir = os.path.join(COMFY_INPUT, 'dsh_init')
+    os.makedirs(dst_dir, exist_ok=True)
+    dst = os.path.join(dst_dir, name)
+    with open(dst, 'wb') as f:
+        f.write(raw)
+    return {'ok': True, 'image': 'dsh_init/' + name, 'name': name,
+            'bytes': len(raw), 'size': _png_size(raw)}
+
+
 def _stage_lllite_weights(root, key, rec):
     """LLLite 权重 → ComfyUI models/model_patches/dshc-lllite-<key>.safetensors。"""
     src = rec.get('file') or ''
@@ -365,8 +461,7 @@ def _lllite_asset_add(body):
         assets = {}
     assets[aid] = {'file': '_cond/' + name, 'sha256': _sha256_file(dst), 'w': w, 'h': h,
                    'framing': str(body.get('framing') or 'closeup'), 'source': '面板导入'}
-    with open(ap, 'w', encoding='utf-8', newline='') as fh:
-        json.dump(assets, fh, ensure_ascii=False, indent=2)
+    _write_json_atomic(ap, assets)
     return {'ok': True, 'asset': aid, 'w': w, 'h': h, 'ratio': round(w / float(h), 3),
             'sha256': assets[aid]['sha256']}
 

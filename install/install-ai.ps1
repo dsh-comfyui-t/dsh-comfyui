@@ -30,7 +30,7 @@ param(
     [string]$WorkDir   = '',
     [string]$ConfigFile = '',
     [int]$ComfyPort    = 8188,
-    [int]$SidecarPort  = 8199,
+    [int]$SidecarPort  = 8202,
     [switch]$AllowLan,
     [switch]$ApplyProfile,
     [switch]$LinkJunction,

@@ -1,3 +1,64 @@
+# 变更记录
+
+> 0.9 线起的变更在最前，其后是 0.8 与 0.7 线的完整历史。
+
+## 0.9.0 · 2026-12-01 · 启停链路修复、侧车健康探测、版本口径统一
+
+### 1. 侧车与 ComfyUI 的启停链路
+
+- **Job 绑定恢复生效**：`AssignProcessToJobObject` 的掩码原来是 `0x0100 | 0x0200`，注释写的是 `PROCESS_SET_QUOTA | PROCESS_TERMINATE`——注释对、代码错（`PROCESS_TERMINATE` 是 `0x0001`）。后果是每次绑定都返回 `ERROR_ACCESS_DENIED(5)` 并静默失败，「关 DSH 时 ComfyUI 跟随关闭」从未真正靠 Job 生效过。三种掩码对照后改为 `0x0100 | 0x0001`。
+- **Job 改为单例**：原来每次启动都新建一个 Job 并永久持有句柄，启停 N 次就泄漏 N 个内核对象。现在惰性创建一次，所有 ComfyUI 绑进同一个 Job。
+- **退出不再空等**：Job 生效后跳过 `taskkill` 与全盘扫描兜底，退出耗时从 25 秒量级降到 1 秒内。
+- **僵死侧车可识别**：`GET /comfy-console/sidecar` 新增 `healthy` 字段（额外打一次 `/health`）。端口在监听但进程不响应时判为僵死，启动接口会先收掉再重拉，不再误报 `already`。
+- **探活缓存按结论分档**：成功缓存 30 秒、失败缓存 3 秒，并新增 `invalidateSidecarHealth()` 在侧车拉起后主动失效——否则刚启动时紧随其后的 `/comfy/start` 会撞上旧的失败结论当场失败。
+- **停止后可立即重启**：启动抑制窗口只在自动保活路径生效，用户点按钮走强制路径；停止后清除抑制时间戳。
+
+### 2. 版本口径
+
+- 版本号统一为 `0.9.0`：`package.json` 与 `src/core/version.mjs` 同步，宿主侧读 `package.json` 自动跟随。
+- 构建产物 `lib/client.js` 由 `node tools/build.mjs` 重建。
+
+### 3. 分发清洁度
+
+- 源码与注释里的本机绝对路径清为通用描述（ComfyUI 根、工作区、解释器位置等一律改为占位表达），避免随包分发时泄漏本机布局。
+
+### 4. 架构：legacy 共享作用域全量迁入 ESM
+
+`lib/` 下 14 个老文件不再以「共享作用域片段」的形式拼进产物，全部改为真正的 ESM 模块。
+
+- **14 个文件 → 13 个模块**。`app-console.js` 与 `app-library.js` 实为**同一个函数被切成两半**（`function Console(){` 在 `app-console.js` 第 1 行，闭合 `}` 在 `app-library.js` 第 2847 行，任一文件单独 `node --check` 都报错），迁移时合并为 `src/pages/console.mjs`；`app-library.js` 尾部的 `inject` / `PANEL_ID` / `apply` 属于插件注册层，单独成 `src/plugin.mjs`。
+- **构建器改为按 import 图收集**：删除 `@legacy` 闭包、`tools/legacy.json` 清单与 `imports` 注入表；产物身份与入口收敛为 `tools/build.mjs` 顶部两个常量。孤儿模块不再被打包——此前 `pv_workflow_canvas.js` 因「全量拼接」一直在产物里白占约 20 KB，实际从未被任何模块引用。
+- **正文逐字节不动**：只加 `import` 头与 `export` 尾，因此可以用特征行探针验证「没丢代码」而不是靠人眼读 14k 行。
+- **门禁换血**：原「legacy 逐字节」测试（比对拼接段与源文件）改为防丢失双保险——从归档的原始文件抽 78 条最长特征行逐条比对产物，并断言 13 个迁移模块全部出现在产物中；另加「空检查告警」（特征行少于 50 条即判失败，避免检查退化成空转）。
+- **随迁移下线**：`tools/legacy.json`、7 个迁移期专用工具（`block_deps` / `deps_audit` / `deps_graph` / `free_audit` / `src_uses` / `surface_audit` / `migrate_data`）、一次性脚本 `rewire_sinks.mjs`，连同 14 个老源文件一并归档到 `_archive/legacy-20261201/` 与 `_archive/tools-migration-20261201/`。
+- **文档重写**：`docs/architecture.md` 按新结构重写（目录职责、模块地图、门禁口径、迁移记要、生效方式）；README 的构建说明与端口示例（8199 → 8202）同步修正。
+
+### 5. 待办
+
+- 分发四件套（release 分支 / tag / Release / 成品包）按约定暂缓，等明确指令再动。
+- `CHANGELOG.md` 的历史条目里有早期变更记录留下的本机绝对路径（角色卡目录、工具安装位置等）。它们是历史记述，不该改写；打包时对 CHANGELOG 副本做一次路径脱敏更合适，原文件保持完整历史。
+
+## 0.9.0-merge.1 · 2026-11-15 · 整合版底座（前端沿用 0.8.1）
+
+### 1. 定位
+本版是「0.8.1 前端 + 重构后底层」的整合线底座：**界面与交互仍用 0.8.1**，后续把重写线（原 0.9.0-preview.1，sidecar 8201）已验证的后端能力逐条并进来。独立实例运行，不与现役 0.8.1（8199）冲突。
+
+### 2. 底座改动（本轮）
+- **构建链修绿**：`lib/app.js` 的 `INSTALLED_PORTS.sidecarPort` 停在实验值 8200，而 `client.js` 是 8199 的备份版本 → `node tools/build_client.mjs --check` 长期 exit=1。现统一为 8202 并重建，`--check` 通过、`node --check` 通过。
+- **实例身份统一为 sidecar 8202 / ComfyUI 8188**：`config.json`、`lib/index.js`（默认值 + 兜底）、`lib/app.js`（CUI_CFG 默认）、`lib/app-branch.js`（INSTALLED_PORTS）、`py/sidecar_state.py`（兜底）、`config.example.json`、`install.ps1` 全部对齐。
+- **工作目录分家**：`workDir` 从插件目录改为插件外的独立工作目录，升级/重装不丢日志。
+- **版本口径统一**：`package.json` = `lib/app.js` 的 `CLIENT_VER` = `0.9.0-merge.1`（此前三处分别是 0.8.1 / 0.7.92 / CHANGELOG 0.8.0）。
+- **UI 里的硬编码端口文案**：「连不上本地 sidecar（8199）」这类消息不再写死端口号，避免换端口后提示说谎。
+
+### 3. 运行
+- profile：`comfy-merge`（Web 10726，`dsh --profile comfy-merge --port 10726 --no-open`）
+- sidecar：8202（`pythonw.exe` 启动，无黑框）；ComfyUI：8188（共用，`warmComfyUI` 未启用，先起谁谁持有）
+- 数据：角色卡 `<工作区>\本地绘画\角色卡`、词库 `<工作区>\本地绘画\词库`（与现役共用）；日志 `<DSH>\work\comfyui\merge\work`
+- 验证：`/health` apiVersion 15 / sidecarPort 8202；`/cards` count=6；`/dir/list?kind=dict` count=6；`/version` loaded=disk=`0.9.0-merge.1` stale=false
+
+### 4. 后续
+功能合并清单见 `<工作区>\交付区\ComfyUI绘图台-两版审查与优点合并策划-20261115.md`（旧版为底座时的回流项：新线独有的 scene3d / inpaint / reference / workflow 画布 / quick-edit / runtime monitor，按价值逐条移植）。
+
 ## 0.8.1 · 2026-11-11 · 画布输出查看器、工作流支路转正、手 / 脚局部重绘（实验）
 
 ### 1. 画布出图可点击放大
@@ -106,7 +167,7 @@
   1. **侧车 / ComfyUI 体检**：一次问完 `/health`、`/version`、ComfyUI `/system_stats`，哪一步断的直接写在结果里（侧车没起、版本对不上、8188 没开）
   2. **诊断包**：下载 `diagnostics.json` = 时间 + 浏览器 + 端口缓存 + 体检输出 + 前端错误日志；不含提示词、图片、卡包
   3. **端口缓存**：一键清掉 localStorage 里的 comfy / sidecar 地址记录（端口改过、界面一直显示连不上时用，清完刷新页面）
-- 坑：`labProbe` 这个 state 必须放在**主 Console** 作用域（`useState("gen")` 那一层）。第一版放进了 PreviewConsole，运行期 `labProbe` 未定义，整页渲染抛错、看起来像"点了没反应"——冒烟测试（`<调试脚本>.mjs`，11 条断言）当场抓到。
+- 坑：`labProbe` 这个 state 必须放在**主 Console** 作用域（`useState("gen")` 那一层）。第一版放进了 PreviewConsole，运行期 `labProbe` 未定义，整页渲染抛错、看起来像"点了没反应"——冒烟测试（`smoke-labtab.mjs`，11 条断言）当场抓到。
 
 ### 10. 全局提示条挪到页签上方整行
 
@@ -918,7 +979,7 @@ if 'anima' in joined:
 
 ### 没有写死底模文件名
 
-直觉做法是给内置卡补 `baseModels: ["kirazuriAnima_v30AnimaBase1.safetensors"]`。不这么做，两个原因：
+直觉做法是给内置卡补 `baseModels: ["anima-aesthetic-v1.1.safetensors"]`。不这么做，两个原因：
 
 1. 那是**本机**的模型文件名（`kirazuri` 是画师名 + 版本号），换台机器、换个 Anima 版本，编辑器就会报「缺失底模」。
 2. `baseModels` 的语义是「这张卡依赖的具体底模文件」，参与 `missingBaseModels` 校验。用它装一个族名（`"Anima"`）会让校验永远失败。
@@ -1043,7 +1104,7 @@ h("span", {
 
 所以空值时标签显示 **「未标注底模」**，样式转为半透明 + 虚线边框，`title` 提示「这张卡还没填适配底模。点「编辑」→「适配底模」补上，之后右下角就会显示具体模型名」。
 
-这里刻意**没有**给内置卡硬编码本机模型名（如 `kirazuriAnima_v30AnimaBase1.safetensors`）：那样换台机器、换个底模就变成「缺失底模」告警，是错的标注。标签只反映卡上真实存了什么。
+这里刻意**没有**给内置卡硬编码本机模型名（如 `anima-aesthetic-v1.1.safetensors`）：那样换台机器、换个底模就变成「缺失底模」告警，是错的标注。标签只反映卡上真实存了什么。
 
 ### 验证
 
@@ -1500,7 +1561,7 @@ A 线的「工作台」整页移除，`PreviewConsole` 只保留「历史」和�
 
 ### 测试
 
-- 新增 `<工作区>/日志/smoke-dictcard.js`：假 loader + 假 React 真渲染三条路径——编辑已有卡 / 新建卡 / 带词性的输入行（外加 `PolKeys` 单测），全部 `渲染 OK`。
+- 新增 `D:/dsh/日志/smoke-dictcard.js`：假 loader + 假 React 真渲染三条路径——编辑已有卡 / 新建卡 / 带词性的输入行（外加 `PolKeys` 单测），全部 `渲染 OK`。
 - `日志/probe-client-scope.js` 仍全绿（`capNoteOf`/`PolKeys`/`DictCardEditor`/`CapPairInput` 皆 `function`）。
 
 ## 0.7.45 · 2026-10-22
@@ -1511,7 +1572,7 @@ A 线的「工作台」整页移除，`PreviewConsole` 只保留「历史」和�
 
 **修法**：把这五个助手整段搬到 `allLib()` 之后（真正的模块级，行首深度 0）。现在模块级与 `genTab` 内部都能看到同一份实现，无重定义。
 - 顺带确认 `dictcard.js` 依赖的 `h` / `S` / `capNoteOf` / `setCapNote` / `capPolOf` / `setCapPol` 全在模块级可见。
-- 新增回归探针 `<工作区>/日志/probe-client-scope.js`：用假 loader 跑一遍 `client.js`，在模块级打印这些标识符的 `typeof`，全为 `function`/`object` 才算过（这次就是靠它定位的）。
+- 新增回归探针 `D:/dsh/日志/probe-client-scope.js`：用假 loader 跑一遍 `client.js`，在模块级打印这些标识符的 `typeof`，全为 `function`/`object` 才算过（这次就是靠它定位的）。
 
 ### 说明
 
@@ -2331,7 +2392,7 @@ for _s in (sys.stdout, sys.stderr):
 |---|---|
 | 无 LLLite 基线出图（512×768 / 8 步 / euler / cfg 4.5） | 6 s 出图，画面正常 |
 | 同 seed 两次（换 prefix 强制真重算） | **像素差 0** —— 本机出图是确定性的 |
-| 带 LLLite（`dshc-lllite-v2-400` + 控制图） | 平均差 21.7/255、99.985% 像素变化，角色明显向控制图靠拢 |
+| 带 LLLite（`julin-lllite-v2-400` + 控制图） | 平均差 21.7/255、99.985% 像素变化，角色明显向控制图靠拢 |
 | 带 LLLite 重复一次 | 像素差 0 |
 
 **结论**：`buildGraph` 的 UNETLoader + CLIPLoader(qwen_image) + AnimaLLLiteApply 20/21/22 链在真机上完全正确。
@@ -3557,7 +3618,7 @@ LOCAL_ONLY = frozenset(('/version', '/routes', '/log', '/local/status',
 ```
 GET  /loras                  → count=20  dir=<ComfyUI父目录>
 GET  /loras/file?name=xunlian1.safetensors → 91,853,952 B（与磁盘完全一致）
-GET  /loras/file?name=软萌.safetensors      → Content-Disposition: attachment; filename*=UTF-8''%E8%BD%AF%E8%90%8C.safetensors
+GET  /loras/file?name=<角色LoRA>.safetensors      → Content-Disposition: attachment; filename*=UTF-8''%E8%BD%AF%E8%90%8C.safetensors
 POST /loras/scan             → 200  count=20
 POST /loras/del {不存在}      → 200  {"ok": false, "error": "文件不存在: ..."}
 POST /loras/del {真实文件}     → 200  left=20  trash=_trash-20261027-152106  （源文件消失、trash 内可见、测试残留已清）

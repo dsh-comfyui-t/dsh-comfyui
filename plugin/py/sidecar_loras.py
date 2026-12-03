@@ -25,7 +25,13 @@ from sidecar_pack import _loras_dir
 
 def _warn(msg):
     """0.7.78：以前这里全是 `except Exception: pass` —— 下载/落盘失败一点痕迹都不留。
-    现在统一追加到 <plugin>/work/warn.log，排查时先看这个文件。"""
+    现在统一追加到 <plugin>/work/warn.log，排查时先看这个文件。
+
+    0.9.0：except 分支原来是 `_warn('suppressed: %s' % _e)` —— 递归调用自己。
+    work 目录不可写时（只读安装、权限不足、磁盘满）日志永远写不进去，
+    于是无限自递归到 RecursionError，把「吞掉继续」的容错路径变成崩溃。
+    改成往 stderr 打一行就收手。
+    """
     try:
         import time as _t
         d = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'work')
@@ -33,7 +39,11 @@ def _warn(msg):
         with open(os.path.join(d, 'warn.log'), 'a', encoding='utf-8') as f:
             f.write('[%s] loras: %s\n' % (_t.strftime('%Y-%m-%d %H:%M:%S'), msg))
     except Exception as _e:
-        _warn('suppressed: %s' % _e)
+        try:
+            import sys as _s
+            _s.stderr.write('[loras warn suppressed] %s\n' % _e)
+        except Exception:
+            pass
 
 
 EXTS = ('.safetensors', '.pt', '.ckpt', '.sft', '.bin')

@@ -106,6 +106,13 @@ def _pick_file(d, kind, name, cid, prefer='', ignore_same=False):
 def _dir_scan(kind='cards'):
     k, d = _kind_dir(kind)
     if not d:
+        # 风格卡/词库的目录是从 cardsDir 推出来的同级兄弟目录，cardsDir 空时它们也没有。
+        # 这种情况下照原来的话一率报「没有配置角色卡目录」，用户切到风格卡页会一头雾水。
+        sub = KIND_SUB.get(k)
+        if sub:
+            return {'ok': False, 'kind': k, 'dir': '', 'count': 0, 'cards': [],
+                    'error': '没有可用的%s目录：%s目录是按角色卡目录的同级兄弟目录算的，'
+                             '先在 config.json 配好 cardsDir' % (sub, sub)}
         return {'ok': False, 'kind': k, 'dir': '', 'count': 0, 'cards': [],
                 'error': '没有配置角色卡目录（config.json 的 cardsDir）'}
     if not os.path.isdir(d):
@@ -305,6 +312,15 @@ def _dir_del(body):
     if not fp:
         return {'ok': False, 'error': '缺 path'}
     fp = os.path.abspath(fp)
+    # 只允许删自己卡目录里的文件：path 来自请求体，外部可以塞任意绝对路径 +
+    # 一个只含 name 字段的 JSON，就能把卡目录之外的 .json 整份删掉。
+    # _dir_write 与 sidecar_cards._cards_write 都有这层校验，删除这条路原来漏了。
+    try:
+        if os.path.commonpath([fp, os.path.abspath(_d)]) != os.path.abspath(_d):
+            return {'ok': False, 'error': '路径不在卡片目录内，拒绝删除: %s' % fp}
+    except ValueError:
+        # 不同盘符时 commonpath 会抛 ValueError，等同于"不在目录内"
+        return {'ok': False, 'error': '路径不在卡片目录内，拒绝删除: %s' % fp}
     if not os.path.isfile(fp):
         return {'ok': True, 'kind': k, 'path': fp, 'removed': 0, 'deletedFile': False,
                 'noop': True, 'note': '文件已经不在了'}

@@ -10,7 +10,7 @@ import io, os, sys, hashlib
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 TOP = ['plugin', 'install', 'skills', 'tools', 'scripts', '.github']
-SKIP_DIRS = {'__pycache__', 'node_modules', '.git', '.build-backup', '.bak-old', 'work'}
+SKIP_DIRS = {'__pycache__', 'node_modules', '.git', '.build-backup', '.bak-old', 'work', '_archive'}
 SKIP_FILES = {'config.json', 'lora来源.json', 'sidecar.err.log', 'debug.log'}
 SKIP_RE = ('.bak-', '.prev', '.pyc', '.log')
 

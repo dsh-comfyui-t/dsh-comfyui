@@ -39,7 +39,7 @@ CONFIG = os.path.join(HERE, 'config.json')
 
 
 def _aline_comfy_root():
-    """本地 comfyRoot 可能是父目录（<ComfyUI父目录>），也可能是 ComfyUI 本身，两种都要认。"""
+    """本地 comfyRoot 可能是 ComfyUI 的父目录，也可能是 ComfyUI 本身，两种都要认。"""
     r = str(_LOCAL_CFG.get('comfyRoot') or '').strip()
     if not r:
         return ''
@@ -63,7 +63,7 @@ CFG = {
     'comfyPythonExe': str(_LOCAL_CFG.get('pythonExe') or ''),
     'comfyMain': str(_LOCAL_CFG.get('comfyMain') or ''),
     'comfyPort': _LOCAL_CFG.get('comfyPort') or 8188,
-    'sidecarPort': _LOCAL_CFG.get('sidecarPort') or 8199,
+    'sidecarPort': _LOCAL_CFG.get('sidecarPort') or 8202,
     'extraArgs': list(_LOCAL_CFG.get('extraComfyArgs') or []),
 }
 
@@ -115,7 +115,7 @@ COMFY_PY = CFG.get('comfyPy') or CFG.get('pythonExe') or ''
 COMFY_EXTRA_ARGS = list(CFG.get('extraArgs') or [])
 WORK_DIR = CFG.get('workDir') or ''
 CREDS = str(_LOCAL_CFG.get('credsFile') or os.path.join(os.path.expanduser('~'), '.dsh', '.credentials.yaml'))
-BOUND_SIDECAR_PORT = CFG.get('sidecarPort') or 8199
+BOUND_SIDECAR_PORT = CFG.get('sidecarPort') or 8202
 _COMFY_UPDATE_CACHE = {'time': 0.0, 'data': None}
 _COMFY_UPDATE_CACHE_SECONDS = 1800
 # 更新流程是「停 ComfyUI → git fetch/checkout → pip install → 重启」，要几分钟。
@@ -175,7 +175,6 @@ class ModelTaskCancelled(ValueError):
     pass
 
 
-
 def _dictionary():
     global _DICTIONARY, _dict_module
     with _DICTIONARY_LOCK:
@@ -209,7 +208,6 @@ def _path_settings(include_models=True):
         return COMFY_PATHS.resolve(COMFY_ROOT,dict(CFG),LAUNCH_MODES,_MODEL_DIR_KEYS,include_models)
 
 
-
 def _safe_relative_model_path(value, allow_empty=False):
     """Normalize a user supplied model-relative path and reject traversal/absolute paths."""
     raw = str(value or '').strip().replace('\\', '/')
@@ -227,13 +225,11 @@ def _safe_relative_model_path(value, allow_empty=False):
     return os.path.join(*parts)
 
 
-
 def _path_inside(root, path):
     try:
         return os.path.commonpath([os.path.realpath(root), os.path.realpath(path)]) == os.path.realpath(root)
     except ValueError:
         return False
-
 
 
 def _model_roots(kind, include_missing_default=True):
@@ -277,7 +273,6 @@ def _model_roots(kind, include_missing_default=True):
     return clean
 
 
-
 def _resolve_model_file(kind, name, root_id=None):
     rel = _safe_relative_model_path(name)
     if os.path.splitext(rel)[1].lower() not in _MODEL_EXTENSIONS:
@@ -298,7 +293,6 @@ def _resolve_model_file(kind, name, root_id=None):
     raise ValueError('找不到模型文件：' + str(name))
 
 
-
 def _default_model_root(kind):
     roots = _model_roots(kind, include_missing_default=True)
     if not roots:
@@ -308,10 +302,8 @@ def _default_model_root(kind):
     return root
 
 
-
 def _model_public_name(root, path):
     return os.path.relpath(path, root).replace('/', os.sep).replace('\\', os.sep)
-
 
 
 def _manage_model_files(payload):
@@ -486,7 +478,6 @@ def _model_header_info_cached(path, size_on_disk, mtime_ns):
         return {}, unknown
 
 
-
 def _model_header_info(path):
     try:
         st = os.stat(path)
@@ -495,10 +486,8 @@ def _model_header_info(path):
         return {}, {'mode': 'unknown', 'embedded_clip': None, 'embedded_vae': None}
 
 
-
 def _read_safetensors_metadata(path):
     return _model_header_info(path)[0]
-
 
 
 def _infer_model_base(metadata, filename=''):
@@ -545,14 +534,12 @@ def _infer_model_base(metadata, filename=''):
     return str(values[0])[:120] if values else '未知'
 
 
-
 def _human_file_size(n):
     value = float(n or 0)
     for unit in ('B', 'KB', 'MB', 'GB', 'TB'):
         if value < 1024 or unit == 'TB':
             return ('%.2f %s' % (value, unit)) if unit in ('GB', 'TB') else ('%.1f %s' % (value, unit))
         value /= 1024.0
-
 
 
 def _model_assets():
@@ -565,10 +552,8 @@ def _model_assets():
     return _MODEL_ASSETS
 
 
-
 def _model_assets_base():
     return os.path.join(os.path.dirname(_model_source_cache_path()), "model_assets")
-
 
 
 def _model_previews_info(kind, name, root_id=None):
@@ -584,11 +569,9 @@ def _model_previews_info(kind, name, root_id=None):
     return result
 
 
-
 def _model_preview_info(kind, name, root_id=None):
     result = _model_previews_info(kind, name, root_id)
     return result[0] if result else None
-
 
 
 def _model_source_cache_path():
@@ -603,7 +586,6 @@ def _model_source_cache_path():
     return os.path.join(base, 'model_sources.json')
 
 
-
 def _load_model_source_cache():
     path = _model_source_cache_path()
     try:
@@ -612,7 +594,6 @@ def _load_model_source_cache():
         return data if isinstance(data, dict) else {}
     except Exception:
         return {}
-
 
 
 def _save_model_source_cache(data):
@@ -629,12 +610,10 @@ def _save_model_source_cache(data):
             if temporary and os.path.exists(temporary):os.unlink(temporary)
 
 
-
 def _model_cache_key(kind, root, source):
     stat = os.stat(source)
     return '%s|%s|%s|%s|%s' % (kind, os.path.normcase(os.path.realpath(root)),
                                 _model_public_name(root, source).replace('\\', '/'), int(stat.st_size), int(stat.st_mtime))
-
 
 
 def _adjacent_civitai_info(source):
@@ -675,7 +654,6 @@ def _adjacent_civitai_info(source):
     return None
 
 
-
 def _model_detail(kind, name, root_id=None):
     if os.path.splitext(str(name))[1].lower() not in _MODEL_EXTENSIONS:
         root, source = _browser_target(kind, 0 if root_id is None else root_id, name, directory=False)
@@ -698,10 +676,8 @@ def _model_detail(kind, name, root_id=None):
     }
 
 
-
 def _persist_model_source(root, source, info):
     return _model_assets().save_source(root,source,info,_model_assets_base())
-
 
 
 def _fetch_model_preview(kind, name, root_id=None, info=None, fill=False, cancel_event=None):
@@ -763,36 +739,6 @@ def _fetch_model_preview(kind, name, root_id=None, info=None, fill=False, cancel
             'message': result.get('message') or '来源没有可用预览图'}
 
 
-
-def _source_and_preview(kind, name, root_id=None, cancel_event=None):
-    _check_model_task(cancel_event)
-    result = _fetch_model_source(kind, name, root_id, **({"cancel_event": cancel_event} if cancel_event is not None else {}))
-    _check_model_task(cancel_event)
-    root, source = _resolve_model_file(kind, name, root_id)
-    try:
-        _check_model_task(cancel_event)
-        _persist_model_source(root, source, result['source'])
-    except (OSError,ValueError):
-        result['warning'] = '来源已识别，但来源记录未能保存到独立附件目录'
-    # The source button is an explicit user action: fetch missing example
-    # images even when a user-supplied local cover already exists. Never
-    # overwrite that cover or any previously downloaded preview slot.
-    try:
-        art = _fetch_model_preview(kind, name, root_id, result['source'], fill=True, **({"cancel_event": cancel_event} if cancel_event is not None else {}))
-        result['preview'] = art.get('preview')
-        result['previews'] = art.get('previews') or []
-        result['preview_message'] = art.get('message') or ''
-    except ModelTaskCancelled:
-        raise
-    except Exception as ex:
-        # Failed image retrieval must not discard a valid source or local art.
-        result['previews'] = _model_previews_info(kind, name, root_id)
-        result['preview'] = result['previews'][0] if result['previews'] else None
-        result['preview_message'] = '来源已识别，示例图获取失败：' + str(ex)[:400]
-    return result
-
-
-
 def _browser_target(kind, root_id=0, folder='', directory=True):
     roots = _model_roots(kind, include_missing_default=False)
     try:
@@ -812,7 +758,6 @@ def _browser_target(kind, root_id=0, folder='', directory=True):
     return root, target
 
 
-
 def _reveal_library_path(target, directory=False):
     if os.name == 'nt':
         args = ['explorer.exe', os.path.normpath(target)] if directory else ['explorer.exe', '/select,' + os.path.normpath(target)]
@@ -822,7 +767,6 @@ def _reveal_library_path(target, directory=False):
         if not opener:
             raise ValueError('当前系统没有可用的文件管理器打开命令（xdg-open）')
         subprocess.Popen([opener, target if directory else os.path.dirname(target)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
-
 
 
 def _model_browser_catalog(query=""):
@@ -874,7 +818,6 @@ def _model_browser_catalog(query=""):
         result['models'].sort(key=lambda x: (x['file'].casefold(), x['path'].casefold()))
         result['folders'] = [f for f in result['folders'] if query in f['name'].casefold()]
     return result
-
 
 
 def _browse_model_library(kind, root_id=0, folder='', query='', preferred='', tree=False):
@@ -931,7 +874,6 @@ def _browse_model_library(kind, root_id=0, folder='', query='', preferred='', tr
     return result
 
 
-
 def _scan_model_library(kind):
     roots = _model_roots(kind, include_missing_default=True)
     result = {'kind': kind, 'roots': [], 'folders': [], 'models': []}
@@ -961,7 +903,6 @@ def _scan_model_library(kind):
     return result
 
 
-
 def _sha256_file(path, cancel_event=None):
     digest = hashlib.sha256()
     with open(path, 'rb') as f:
@@ -973,7 +914,6 @@ def _sha256_file(path, cancel_event=None):
             digest.update(chunk)
     _check_model_task(cancel_event)
     return digest.hexdigest()
-
 
 
 def _fetch_model_source(kind, name, root_id=None, cancel_event=None):
@@ -1016,11 +956,9 @@ def _model_roots_info(kind):
     return {'kind': kind, 'roots': [{'path': r, 'exists': os.path.isdir(r)} for r in roots]}
 
 
-
 def _check_model_task(event):
     if event is not None and event.is_set():
         raise ModelTaskCancelled('模型任务已取消')
-
 
 
 def _register_model_task(request_id):
@@ -1034,14 +972,12 @@ def _register_model_task(request_id):
         return event
 
 
-
 def _cancel_model_task(request_id):
     with _MODEL_TASKS_LOCK:
         event = _MODEL_TASKS.get(request_id)
         if event is not None:
             event.set()
     return bool(event)
-
 
 
 def _online_models():
@@ -1056,11 +992,7 @@ def _online_models():
         return _ONLINE_MODELS
 
 
-
-
-
 # ==================== 第二批：历史 / 设置 / 翻译 / 小接口 ====================
-
 
 
 def _translation():
@@ -1078,15 +1010,12 @@ def _normal_path(path):
     return CROSS_PATHS.runtime_path(path)
 
 
-
 def _valid_comfy_root(root):
     return bool(COMFY_INSTALL.layout(root))
 
 
-
 def _infer_root_from_script(script):
     return COMFY_INSTALL.infer_root(script, COMFY_PATHS, LAUNCH_MODES)
-
 
 
 def _portable_root_candidates():
@@ -1102,7 +1031,6 @@ def _portable_root_candidates():
         for name in names:
             yield os.path.join(parent, name)
         yield os.path.join(parent, 'ComfyUI')
-
 
 
 def _resolve_comfy_root(cfg):
@@ -1127,11 +1055,9 @@ def _resolve_comfy_root(cfg):
     return '', 'not-found', warnings
 
 
-
 def _safe_optional_path(value, warnings):
     try: return _normal_path(value)
     except ValueError as ex: warnings.append(str(ex)); return ''
-
 
 
 def _load_cfg():
@@ -1148,7 +1074,7 @@ def _load_cfg():
         if isinstance(value,bool) or not re.fullmatch(r'[0-9]+',str(value)) or not 1<=int(value)<=65535:
             config_errors.append(key+' 必须为 1–65535 的整数');return default
         return int(value)
-    comfy_port=port('comfyPort',8188);sidecar_port=port('sidecarPort',8199)
+    comfy_port=port('comfyPort',8188);sidecar_port=port('sidecarPort',8202)
     if comfy_port==sidecar_port:config_errors.append('ComfyUI 和 Sidecar 端口不能相同')
     if not isinstance(cfg.get('extraModelPathsConfig',[]),list) or any(not isinstance(p,str) for p in cfg.get('extraModelPathsConfig',[])):
         config_errors.append('extraModelPathsConfig 必须为路径字符串数组')
@@ -1206,7 +1132,6 @@ def _load_cfg():
     }
 
 
-
 def _comfy_repo_root():
     for candidate in (os.path.join(COMFY_ROOT, 'ComfyUI'), COMFY_ROOT):
         if os.path.isdir(os.path.join(candidate, '.git')):
@@ -1214,13 +1139,11 @@ def _comfy_repo_root():
     return ''
 
 
-
 def _comfy_git_binary():
     candidate = os.path.join(COMFY_ROOT, 'MinGit', 'cmd', 'git.exe')
     if os.path.isfile(candidate):
         return candidate
     return shutil.which('git') or 'git'
-
 
 
 def _comfy_git(args, timeout=60):
@@ -1237,13 +1160,11 @@ def _comfy_git(args, timeout=60):
     return result.stdout.strip()
 
 
-
 def _version_key(value):
     try:
         return tuple(int(part) for part in re.findall(r'\d+', str(value))[:4])
     except Exception:
         return (0,)
-
 
 
 def _comfy_current_version():
@@ -1261,7 +1182,6 @@ def _comfy_current_version():
         return _comfy_git(['describe', '--tags', '--abbrev=0'], timeout=20)
     except Exception:
         return ''
-
 
 
 def _comfy_latest_version(force=False):
@@ -1288,7 +1208,6 @@ def _comfy_latest_version(force=False):
     return data
 
 
-
 def _comfy_queue_counts():
     if not COMFY.running():
         return 0, 0
@@ -1297,7 +1216,6 @@ def _comfy_queue_counts():
         return len(data.get('queue_running') or []), len(data.get('queue_pending') or [])
     except Exception:
         return 1, 0
-
 
 
 def _comfy_update_info(force=False):
@@ -1319,11 +1237,9 @@ def _comfy_update_info(force=False):
             'repo': repo, 'error': latest_data.get('error', '')}
 
 
-
 def _update_launch_settings(data):
     with _SETTINGS_LOCK:
         return _update_launch_settings_locked(data)
-
 
 
 def _update_launch_settings_locked(data):
@@ -1420,11 +1336,9 @@ def _update_launch_settings_locked(data):
     return _public_settings()
 
 
-
 def _public_settings():
     with _SETTINGS_LOCK:
         return _public_settings_locked()
-
 
 
 def _public_settings_locked():
@@ -1448,7 +1362,6 @@ def _public_settings_locked():
             'pythonAvailable': bool(COMFY_PY and os.path.isfile(COMFY_PY))}
 
 
-
 def _http_json(url, key, body=None, timeout=120):
     data = json.dumps(body).encode() if body is not None else None
     hdr = {'Content-Type': 'application/json'}
@@ -1457,7 +1370,6 @@ def _http_json(url, key, body=None, timeout=120):
     req = urllib.request.Request(url, data=data, headers=hdr)
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return json.load(r)
-
 
 
 def _finish_model_task(request_id, event):
@@ -1523,8 +1435,6 @@ def _thumbnail_for_output(path, quality='medium'):
         return data
 
 
-
-
 def _resolved_image_root(name):
     entry = _path_settings(include_models=False)['resolvedPaths'][name]
     if entry['error']:
@@ -1533,15 +1443,12 @@ def _resolved_image_root(name):
     return os.path.normpath(entry['path'])
 
 
-
 def _default_output_root():
     return _resolved_image_root('output')
 
 
-
 def _comfy_temp_root():
     return _resolved_image_root('temp')
-
 
 
 def _safe_output_rel(value, allow_empty=False):
@@ -1554,7 +1461,6 @@ def _safe_output_rel(value, allow_empty=False):
     if not parts or any(x == '..' for x in parts):
         raise ValueError('输出路径不能包含 ..')
     return os.path.join(*parts)
-
 
 
 def _image_dimensions(path):
@@ -1580,7 +1486,6 @@ def _image_dimensions(path):
     except OSError:
         pass
     return 0, 0
-
 
 
 def _png_text(path):
@@ -1618,7 +1523,6 @@ def _png_text(path):
     except OSError:
         pass
     return out
-
 
 
 def _node_execution_state(node):
@@ -1661,13 +1565,11 @@ def _node_execution_state(node):
     return 'active'
 
 
-
 def _workflow_node_states(workflow):
     if not isinstance(workflow, dict) or not isinstance(workflow.get('nodes'), list):
         return {}
     return {str(node.get('id')): _node_execution_state(node)
             for node in workflow.get('nodes') if isinstance(node, dict) and node.get('id') is not None}
-
 
 
 def _looks_like_output_node(node_type):
@@ -1681,8 +1583,6 @@ def _looks_like_output_node(node_type):
     if 'websocket' in low and 'image' in low:
         return True
     return False
-
-
 
 
 def _bypass_passthrough_input_names(node_type, output_slot=None, ui_node=None, available_inputs=None):
@@ -1737,7 +1637,6 @@ def _bypass_passthrough_input_names(node_type, output_slot=None, ui_node=None, a
     return []
 
 
-
 def _filename_prefix_matches(prefix, output_filename):
     if not prefix or not output_filename:
         return False
@@ -1751,7 +1650,6 @@ def _filename_prefix_matches(prefix, output_filename):
         static = prefix.split('%', 1)[0].rstrip('_- ')
         return bool(static and stem.startswith(static))
     return stem.startswith(prefix)
-
 
 
 def _params_from_api_prompt(graph, workflow=None, output_filename='', strict_output=False, output_node_id=None):
@@ -2117,7 +2015,6 @@ def _params_from_api_prompt(graph, workflow=None, output_filename='', strict_out
     return result
 
 
-
 def _params_from_ui_workflow(workflow, output_filename='', strict_output=False):
     """Best-effort fallback for PNGs that retain ComfyUI's UI workflow but not the API prompt graph.
 
@@ -2422,7 +2319,6 @@ def _params_from_ui_workflow(workflow, output_filename='', strict_output=False):
     return result
 
 
-
 def _output_record(path, root=None, source='output', include_params=False):
     path=os.path.normpath(path); st=os.stat(path); w,h=_image_dimensions(path)
     rel=os.path.relpath(path, root).replace('\\','/') if root and _path_inside(root,path) else os.path.basename(path)
@@ -2456,7 +2352,6 @@ def _output_record(path, root=None, source='output', include_params=False):
                 if stage.get('note'):rec['note']=stage['note']
                 if stage.get('params'):rec['params']=stage['params']
     return rec
-
 
 
 def _scan_outputs(limit=1000, offset=0, cancel_event=None):
@@ -2494,7 +2389,6 @@ def _scan_outputs(limit=1000, offset=0, cancel_event=None):
     return {'root':root,'items':rows[start:start+size],'total':len(rows),'offset':start,'hasMore':start+size<len(rows)}
 
 
-
 def _authorized_output_path(raw):
     """Only default output or custom files explicitly saved in this process."""
     path = _normal_path(raw)
@@ -2506,13 +2400,11 @@ def _authorized_output_path(raw):
     return path
 
 
-
 def _output_detail(path):
     path = _authorized_output_path(path)
     root = _default_output_root()
     return _output_record(path, root if _path_inside(root, path) else None,
                           'output' if _path_inside(root, path) else 'custom', include_params=True)
-
 
 
 def _resolve_comfy_image(info):
@@ -2525,8 +2417,6 @@ def _resolve_comfy_image(info):
     path=os.path.join(root,sub,name) if sub else os.path.join(root,name)
     if not _path_inside(root,path) or not os.path.isfile(path): raise ValueError('找不到 ComfyUI 图片文件')
     return path
-
-
 
 
 def _next_prefixed_path(folder, prefix, ext='.png'):
@@ -2543,7 +2433,6 @@ def _next_prefixed_path(folder, prefix, ext='.png'):
         m=pat.match(n)
         if m: nums.append(int(m.group(1)))
     return os.path.join(folder, '%s_%03d%s' % (prefix,(max(nums)+1 if nums else 1),ext))
-
 
 
 def _save_temp_to_custom(payload):
@@ -2572,7 +2461,6 @@ def _save_temp_to_custom(payload):
     return {'ok':True,'item':_output_record(target,None,'custom')}
 
 
-
 def _manage_output(payload):
     action=str(payload.get('action') or '')
     path=_authorized_output_path(payload.get('path') or '')
@@ -2587,7 +2475,6 @@ def _manage_output(payload):
     if action=='delete':
         os.remove(path); _SESSION_CUSTOM_OUTPUTS.discard(real); return {'ok':True}
     raise ValueError('未知输出管理操作')
-
 
 
 def _pick_folder(initial=''):
@@ -2617,7 +2504,6 @@ def _post_services():
     return _POST_SERVICE,_POST_DEPENDENCIES
 
 
-
 def _open_default_browser(url):
     """在 sidecar 所在系统打开默认浏览器。
 
@@ -2637,10 +2523,8 @@ def _open_default_browser(url):
         return False
 
 
-
 def _comfy_browser_url():
     return 'http://127.0.0.1:%d/' % COMFY_PORT
-
 
 
 # ==================== 第三批：输出预览图管理 ====================
@@ -2711,7 +2595,6 @@ def _preview_image_context(payload, include_bytes=False):
     return params,data
 
 
-
 def _output_preview_targets(payload, params=None):
     if params is None: params,_=_preview_image_context(payload)
     aliases={'text encoder':'clip','upscaler':'upscale','clip vision':'folder:clip_vision','style model':'folder:style_models','ip-adapter':'folder:ipadapter','gligen':'folder:gligen'}
@@ -2738,7 +2621,6 @@ def _output_preview_targets(payload, params=None):
     return {'items':items,'warnings':warnings}
 
 
-
 def _add_output_preview(payload):
     # Validate again on commit; a browser cannot supply another model or stale list.
     params,data=_preview_image_context(payload,include_bytes=True)
@@ -2749,8 +2631,6 @@ def _add_output_preview(payload):
     root,model=_resolve_model_file(selected['kind'],selected['name'],selected['root_id'])
     _model_assets().append_preview(root,model,_model_assets_base(),data)
     return {'ok':True,'previews':_model_previews_info(selected['kind'],selected['name'],selected['root_id'])}
-
-
 
 
 # ==================== 第四批：ComfyUI 更新 / 提示词精修 ====================
@@ -2798,13 +2678,11 @@ def _apply_comfy_update():
             raise
 
 
-
 def pick_model(rt):
     if rt['model']:
         return rt['model']
     d = _http_json(rt['base'] + '/models', rt['key'], timeout=10)
     return (d.get('data') or [{}])[0].get('id', '')
-
 
 
 def _chat_tags(messages, routes, require_reply=False):
@@ -2835,10 +2713,15 @@ def _chat_tags(messages, routes, require_reply=False):
     raise RuntimeError('所有 LLM 路线都不通（最后错误 %s）' % last)
 
 
-
 def model_prompt_system(model_profile=None):
     """Use an adapter ID, never client-supplied system text."""
     if model_profile in (None, '', 'legacy'):
+        # 2026-11-28：SYSTEM 这个常量只存在于 sidecar_llm，本模块自始至终没引过它。
+        # 前端不传 model_profile 时（expander 透传 body.get('model_profile')，缺省 None）
+        # 这里必抛 NameError，被 expander 兜成 502 —— 也就是说 model=legacy 的
+        # 提示词精修一次都没成功过。延迟 import：sidecar_llm 只依赖 sidecar_util /
+        # sidecar_routes，不会反向咬到本模块，且模块级零副作用。
+        from sidecar_llm import SYSTEM
         return SYSTEM
     natural = model_profile in ('flux-dev', 'flux-schnell', 'flux-krea', 'qwen-image', 'qwen-lightning8', 'qwen-distill', 'qwen-2512', 'qwen-2512-lightning4', 'qwen21', 'qwen21-turbo', 'z-image', 'z-image-turbo', 'flux2-dev', 'flux2-turbo', 'flux2-klein4-base', 'flux2-klein4-distilled', 'flux2-klein9-base', 'flux2-klein9-distilled', 'hidream-full', 'hidream-dev', 'hidream-fast', 'moss-sft', 'moss-base', 'krea2-turbo', 'krea2-raw', 'chroma', 'lumina2', 'hunyuan21')
     unused_negative = model_profile in ('flux-dev', 'flux-schnell', 'flux-krea', 'anima-turbo', 'anima-turbo-lora', 'sdxl-turbo', 'sdxl-lightning-1', 'sdxl-lightning-2', 'sdxl-lightning-4', 'sdxl-lightning-8', 'qwen-lightning8', 'qwen-distill', 'qwen-2512-lightning4', 'z-image-turbo', 'flux2-dev', 'flux2-turbo', 'flux2-klein4-distilled', 'flux2-klein9-distilled', 'hidream-dev', 'hidream-fast', 'krea2-turbo')
@@ -2858,7 +2741,6 @@ def model_prompt_system(model_profile=None):
     rules += ('The selected workflow does not use negative conditioning: return negative as an empty string. Describe desired results affirmatively. ' if unused_negative else
               'Keep positive and negative instructions separate, preserving unchanged details. ')
     return rules
-
 
 
 def refine(positive, negative, instruction, history, routes, model_profile=None):

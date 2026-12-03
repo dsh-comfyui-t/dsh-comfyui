@@ -101,7 +101,10 @@ def probe_local():
             return {'base': base, 'name': name, 'open': False, 'models': 0}, []
         root = base[:-3] if base.endswith('/v1') else base
         ids, err = [], ''
-        for url in (base + '/models', base + '/models', root + '/v1/models', root + '/api/tags'):
+        # 2026-11-28：原来写成 (base+'/models', base+'/models', root+'/v1/models', root+'/api/tags)，
+        # 第一项重复 —— 第一个失败后原样重试一次，白等一轮超时，还把真正有效的
+        # /v1/models 探测往后推；诊断字段 err 也被第二次的同一条错误覆盖。
+        for url in (base + '/models', root + '/v1/models', root + '/api/tags'):
             try:
                 d = _http_json(url, 'local', timeout=2.0)
                 raw = d.get('data') or d.get('models') or []

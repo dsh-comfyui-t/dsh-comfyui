@@ -126,6 +126,23 @@ def _scan_drives(max_per_drive=600):
     return out
 
 
+def _int_or(value, default):
+    """把配置里的端口/版本号安全转成 int。
+
+    2026-11-28 加：原来是裸 int(cfg.get('comfyPort') or 8188)，config.json 里
+    手写成非数字（"abc"、数组、对象、带单位）都会在 **import 期**抛
+    ValueError / TypeError —— 而 CFG = _load_cfg() 就在模块顶层，
+    整条侧车直接起不来，用户只看到「服务没启动」和日志里一行 traceback。
+    """
+    if isinstance(value, bool):
+        return default
+    try:
+        n = int(value)
+    except (TypeError, ValueError):
+        return default
+    return n
+
+
 def _load_cfg():
     """读 config.json；没有就自动探测。
 
@@ -143,6 +160,14 @@ def _load_cfg():
                 print('[config] config.json 带 BOM，已用 utf-8-sig 读取')
             except Exception as e:
                 print('[config] config.json 读取失败，改用自动探测:', e)
+
+    # 2026-11-28：config.json 顶层写成数组/字符串/数字，json.load 一样照收，
+    # 之后 cfg.get(...) 立刻 AttributeError。而这段在 import 期执行 ——
+    # 整条侧车直接起不来，日志里只有一行 traceback，面板上看到的是「服务没启动」。
+    if not isinstance(cfg, dict):
+        print('[config] config.json 顶层不是对象（实际是 %s），忽略内容改用自动探测'
+              % type(cfg).__name__)
+        cfg = {}
 
     def ok(c):
         if not c:
@@ -200,8 +225,8 @@ def _load_cfg():
         'comfyRoot': root,
         'comfyPy': py,
         'comfyMain': os.path.join(root, 'ComfyUI', 'main.py') if root else '',
-        'comfyPort': int(cfg.get('comfyPort') or 8188),
-        'sidecarPort': int(cfg.get('sidecarPort') or 8199),
+        'comfyPort': _int_or(cfg.get('comfyPort'), 8188),
+        'sidecarPort': _int_or(cfg.get('sidecarPort'), 8202),
         'workDir': work,
         'outputDir': cfg.get('outputDir') or '',
         'saveDir': cfg.get('saveDir') or '',
@@ -225,7 +250,7 @@ def _load_cfg():
 CFG = _load_cfg()
 # 回退顺序与原 expander.py 中部那处重算一致：配置 -> 环境变量 -> 本机默认
 # ---- ComfyUI 后端（去依赖化）------------------------------------------------
-# 原来这里写死 r'<ComfyUI父目录>\ComfyUI'（上游作者的开发机路径），别的机器上根本不存在，
+# 原来这里写死了一个开发机上的绝对路径，别的机器上根本不存在，
 # 于是 comfyRoot 永远"看起来配了但实际无效"，报错全落在下游。
 # 现在：
 #   comfyUrl      完整地址，可指向局域网/远程（http://192.168.1.10:8188）

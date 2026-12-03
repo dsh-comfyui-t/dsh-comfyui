@@ -19,3 +19,7 @@ Thumbs.db
 # 打包产物
 dist/
 *.zip
+
+# 归档与历史快照（不进发行包，也不入库）
+**/_archive/*
+!**/_archive/legacy-20261201/

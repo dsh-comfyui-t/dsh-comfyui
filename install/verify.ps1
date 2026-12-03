@@ -8,7 +8,7 @@
 param(
     [string]$DshHome  = '',
     [string]$Profile  = '',
-    [int]$SidecarPort = 8199,
+    [int]$SidecarPort = 8202,
     [int]$ComfyPort   = 8188,
     [int]$WebPort     = 10722,
     [string]$Python   = '',

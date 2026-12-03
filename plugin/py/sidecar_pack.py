@@ -207,7 +207,8 @@ def _cover_inline(card):
             fn = (q.get('filename') or [''])[0]
             sub = (q.get('subfolder') or [''])[0]
             typ = ((q.get('type') or ['output'])[0] or 'output').lower()
-            # COMFY_ROOT 是 <ComfyUI父目录>（ComfyUI 的父目录），output 实际在 <root>\ComfyUI\output ——
+            # COMFY_ROOT 是配置里的 ComfyUI 根（可能本身就是 ComfyUI 目录，也可能是它的父目录），
+            # output 实际在 <root>\ComfyUI\output 或 <root>\output ——
             # 两种布局都试，别假定层级（0.7.90：以前只试 <root>\output，于是 URL 封面一律 unresolved）
             _sub = 'temp' if typ == 'temp' else ('input' if typ == 'input' else 'output')
             _bases = [os.path.join(COMFY_ROOT, 'ComfyUI', _sub), os.path.join(COMFY_ROOT, _sub)]
@@ -242,7 +243,8 @@ def _cover_inline(card):
         data = buf.getvalue(); mime = 'image/jpeg'
         wh = (im.size[0], im.size[1])
     except Exception as e:
-        # 侧车的运行时（<ComfyUI父目录>\runtime\python312）**没有 PIL**，出图封面常是 1.5~3 MB 的 PNG。
+        # 侧车自身跑在精简运行时里（ComfyUI 那个嵌入式 Python）**没有 PIL**，
+        # 出图封面常是 1.5~3 MB 的 PNG。
         # 0.7.91：借 ComfyUI 的解释器（COMFY_PY，肯定装了 PIL）子进程压一次，别把几 MB PNG 塞进卡 JSON。
         _say('[pack] 封面压缩：本进程无 PIL（%s），改用 ComfyUI 解释器压缩' % e)
         wh = (0, 0)
@@ -559,6 +561,15 @@ def _stylecards_unpack(handler, n, auto=0):
                         continue
                     _off = int(it.get('offset') or 0)
                     _size = int(it.get('size') or 0)
+                    # 与下面的 LoRA 分支同一套校验：offset/size 来自卡文件正文，外部可控
+                    try:
+                        _tot2 = os.fstat(f.fileno()).st_size
+                    except Exception:
+                        _tot2 = 0
+                    if _off < 0 or _size <= 0 or (_tot2 and base + _off + _size > _tot2):
+                        return {'ok': False,
+                                'error': '包头非法：%s offset=%d size=%d 超出容器（%d 字节）'
+                                         % (nm, _off, _size, _tot2)}
                     f.seek(base + _off)
                     _h = _h2.sha256()
                     with open(_tp, 'wb') as _o:
@@ -605,6 +616,16 @@ def _stylecards_unpack(handler, n, auto=0):
                     shadowed.append({'name': nm, 'global_sha': gsha, 'card_sha': want0})
                 off = int(it.get('offset') or 0)
                 size = int(it.get('size') or 0)
+                # 包头里的 offset/size 来自卡文件，是外部可控数据：
+                # 负 offset 会 seek 到 base 之前，把 JSON 头当权重写盘；
+                # 超出容器长度则静默写出短文件。两者都要在动笔之前拦掉。
+                try:
+                    _total = os.fstat(f.fileno()).st_size
+                except Exception:
+                    _total = 0
+                if off < 0 or size <= 0 or (_total and base + off + size > _total):
+                    return {'ok': False,
+                            'error': '包头非法：%s offset=%d size=%d 超出容器（%d 字节）' % (nm, off, size, _total)}
                 f.seek(base + off)
                 os.makedirs(dst, exist_ok=True)
                 fp = os.path.join(dst, nm)
@@ -620,6 +641,15 @@ def _stylecards_unpack(handler, n, auto=0):
                         h.update(b)
                         left2 -= len(b)
                 want = str(it.get('sha256') or '').lower()
+                # 容器被截断必须当场失败：半截 .safetensors 落到 loras 目录后，卡里记的是
+                # 这支坏权重，出图时才报加载失败，很难追回来源。
+                # 上面的 patch/asset 分支一直有这道检查，LoRA 这条原来漏了。
+                if left2 > 0:
+                    try:
+                        os.remove(fp)
+                    except Exception:
+                        pass
+                    return {'ok': False, 'error': '容器被截断：%s 还缺 %d 字节' % (nm, left2)}
                 got = h.hexdigest()
                 written.append({'name': nm, 'size': size, 'sha256': got,
                                 'sha256_ok': (not want) or want == got,

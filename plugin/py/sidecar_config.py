@@ -31,7 +31,7 @@ from sidecar_util import (
 def _output_dirs():
     r"""所有可能的出图目录（config.json 的 comfyRoot 下）。
 
-    本机 ComfyUI 由 <ComfyUI父目录>\start-comfy.ps1 启动，带 --output-directory <root>\out，
+    若 ComfyUI 是由外部脚本启动的，通常会带 --output-directory <root>\out，
     所以真图在 <root>\out；只有面板自己拉起的实例才用 ComfyUI\output 默认目录。
     两个都要认，否则「打开文件所在位置」会报文件不存在。
     """
@@ -102,8 +102,20 @@ def _cfg_set(**kw):
                 cfg['configVersion'] = CONFIG_VERSION
         except Exception:
             cfg['configVersion'] = CONFIG_VERSION
-        with open(CONFIG, 'w', encoding='utf-8') as f:
+        # 原子写：先写临时文件再 os.replace。
+        # 原来直接 open(CONFIG,'w') 覆盖 —— 写到一半被杀（更新/断电/用户关窗口）
+        # 就留下一个截断的 config.json，而内存里的 CFG 已经 update 过，
+        # 进程自己以为成功了，下次启动才爆「解析失败、配置全回落默认值」。
+        # 同目录的 sidecar_cards 早就用了这套写法，这里复用同一思路。
+        tmp = CONFIG + '.tmp'
+        with open(tmp, 'w', encoding='utf-8') as f:
             json.dump(cfg, f, ensure_ascii=False, indent=4)
+            f.flush()
+            try:
+                os.fsync(f.fileno())
+            except Exception:
+                pass
+        os.replace(tmp, CONFIG)
     except Exception as e:
         return '写 config.json 失败: %s' % e
     CFG.update(kw)

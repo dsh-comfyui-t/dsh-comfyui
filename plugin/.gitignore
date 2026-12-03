@@ -34,3 +34,7 @@ node_modules/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# 归档与历史快照（不进发行包，也不入库）
+**/_archive/*
+!**/_archive/legacy-20261201/

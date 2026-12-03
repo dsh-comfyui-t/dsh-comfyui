@@ -108,7 +108,7 @@ bad = {k: v for k, v in places.items() if v != name}
 rec('S5', not bad, '四处=%s' % (bad if bad else '全一致'), )
 
 # ---- S5a build_client --check ----
-bc = os.path.join(PLUG, 'tools', 'build_client.mjs')
+bc = os.path.join(PLUG, 'tools', 'build.mjs')
 if exists(bc):
     r = subprocess.run(['node', bc, '--check'], cwd=PLUG, capture_output=True,
                        text=True, encoding='utf-8', errors='replace')
@@ -247,7 +247,7 @@ else:
     rec('S20', not bad_ex, 'excludeFiles 写错=%s' % (bad_ex or '无'))
 
 # S20a 存档键跨变体一致（源码目录里查）
-app_src = read(os.path.join(PLUG, 'lib', 'app.js'))
+app_src = read(os.path.join(PLUG, 'src', 'core', 'user.mjs'))
 m_ls = re.search(r'const\s+LS_KEY\s*=\s*"([^"]+)"', app_src)
 rec('S20a', bool(m_ls), 'LS_KEY=%r（所有变体必须相同）' % (m_ls.group(1) if m_ls else None))
 

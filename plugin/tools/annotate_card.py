@@ -24,7 +24,7 @@ import json
 import os
 import sys
 
-DEFAULT_ROOT = os.path.join(os.environ.get('DSH_HOME', os.path.expanduser('~')), '本地绘画', '角色卡')
+DEFAULT_ROOT = os.environ.get("DSH_CARDS_DIR") or os.path.join(os.getcwd(), "\u89d2\u8272\u5361")
 EXTS = (".safetensors", ".ckpt", ".pt", ".pth", ".bin", ".gguf", ".onnx")
 
 

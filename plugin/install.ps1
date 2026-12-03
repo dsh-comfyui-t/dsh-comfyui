@@ -15,7 +15,7 @@ param(
   [string]$WorkDir   = '',
   [string]$OutputDir = '',
   [int]$ComfyPort = 8188,
-  [int]$SidecarPort = 8199,
+  [int]$SidecarPort = 8202,
   [switch]$AllowLan,
   [switch]$Force
 )

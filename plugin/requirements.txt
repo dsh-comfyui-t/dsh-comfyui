@@ -1,16 +1,35 @@
 # dsh-comfyui-console 侧车（expander.py + sidecar_*.py）的 Python 依赖
 #
-# 核心路径只用标准库；下面两项都在 try/except 里按需降级 —— 缺了不会崩，
-# 但对应功能会不可用或变慢。
+# 核心路径只用标准库 —— 包括与 ComfyUI 的进度推送（py/ws_client.py 里手写的
+# RFC 6455 客户端）。所以侧车可以跑在只带 pip 的裸解释器上，进度条照样工作。
+#
+# 2026-11-28 改造后：aiohttp / websocket-client / psutil 三个依赖已全部移除。
 #
 #   pip install -r requirements.txt
+#
+# 下面按「缺了会怎样」分级。
 
 # ---- 强烈建议：缩略图 / 卡包封面 ----
 # 缺它会直接报「缩略图需要 Pillow」，出图列表没有预览、导出卡包封面内联失败
 Pillow>=10.0
 
-# ---- 可选：进程探测 ----
-# sidecar_comfy.py 按端口找 PID；缺了退回 netstat（Windows 上慢一些，结果一致）
+# ---- 可选：局部修复 / 智能选区（py/quick_edit.py）----
+# 这些功能在函数内惰性 import，缺失时会抛带安装提示的错误（见 quick_edit._require），
+# 不会拖垮侧车本身。
+#   numpy        repair() / segment() 的像素运算
+#   opencv-*     repair(mode='spot') 的 inpaint、segment() 的预处理
+#   torch        repair(mode='remove') 的 LaMa 模型推理
+#   onnxruntime  segment() 的 MobileSAM 推理
+#
+# 侧车若跑在 ComfyUI 的 venv 里，这些通常已经齐了，不必重复安装。
+# numpy>=1.26
+# opencv-python-headless>=4.9
+# torch>=2.1
+# onnxruntime>=1.17
+
+# ---- 已移除：进程探测 ----
+# 以前用 psutil 按端口找 PID，缺了退回 netstat。现在直接读 netstat -ano：
+# Windows 自带、结果一致，少一个依赖。
 # psutil>=5.9
 
 # ---- 可选：YAML 配置 ----

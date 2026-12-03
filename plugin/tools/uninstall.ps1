@@ -27,7 +27,7 @@
     只打印将要做什么，一个字节都不删。
 
 .PARAMETER BackupDir
-    词库备份的落点，默认 $env:DSH_HOME\日志。
+    词库备份的落点。默认取环境变量 DSH_BACKUP_DIR；都没有就备份到系统临时目录。
 
 .EXAMPLE
     powershell -NoProfile -ExecutionPolicy Bypass -File tools\uninstall.ps1 -DryRun
@@ -40,12 +40,17 @@ param(
     [switch]$Auto,
     [switch]$KeepData,
     [switch]$DryRun,
-    [string]$BackupDir = (Join-Path $env:DSH_HOME '日志'),
+    [string]$BackupDir = '',
     [string]$TestRoot = '',
     [switch]$FailOnError
 )
 
 $ErrorActionPreference = 'Continue'
+
+# 备份落点：参数 > 环境变量 > 临时目录（不写死某台机器的路径）
+if (-not $BackupDir) { $BackupDir = $env:DSH_BACKUP_DIR }
+if (-not $BackupDir) { $BackupDir = Join-Path ([IO.Path]::GetTempPath()) 'dsh-backup' }
+
 $script:removed = New-Object System.Collections.Generic.List[string]
 $script:kept = New-Object System.Collections.Generic.List[string]
 $script:failed = New-Object System.Collections.Generic.List[string]
@@ -96,9 +101,20 @@ $PkgDir = Split-Path -Parent $PSScriptRoot          # plugin\
 $PkgName = 'dsh-comfy-cards-next'
 $LegacyPkgName = 'dsh-comfyui-console'
 $ComfyRoot = Read-Cfg 'comfyRoot'
-if (-not $ComfyRoot) { $ComfyRoot = 'D:\paint' }
+# 不要写死某台机器的路径：配置里没有就用环境变量，再没有就跳过旧数据目录这一步。
+if (-not $ComfyRoot) { $ComfyRoot = $env:COMFY_ROOT }
 $ComfyMain = Read-Cfg 'comfyMainDir'
-if (-not $ComfyMain) { $ComfyMain = Join-Path $ComfyRoot 'ComfyUI' }
+if (-not $ComfyMain) {
+    # Join-Path 传空路径会直接抛错，往下 $ComfyMain 就是 $null，
+    # 第 3 步的 Remove-Target 见到空路径静默 return —— 桥接节点留在 ComfyUI 里
+    # 而卸载报告「失败 0 项」。所以这里必须先判空。
+    if ($ComfyRoot) {
+        $ComfyMain = Join-Path $ComfyRoot 'ComfyUI'
+    } else {
+        Say '  跳过：config.json 未写 comfyRoot，也没设 COMFY_ROOT，无法定位 ComfyUI 目录'
+        $script:failed.Add('comfyMainDir:unknown') | Out-Null
+    }
+}
 
 # 演练模式：把 custom_nodes / 旧数据目录 / work 全部重定向到演练根下
 if ($TestRoot) {
@@ -127,7 +143,13 @@ elseif ($DryRun) {
 else {
     $stopped = 0
     try {
-        Get-CimInstance Win32_Process -Filter "Name='pythonw.exe'" -ErrorAction SilentlyContinue |
+        # host 侧在找不到 pythonw.exe 时会退回 python.exe（lib/index.js:253），
+        # 只匹配 pythonw 的话那种安装上侧车会活到卸载之后，继续占着 8202。
+        # WQL 不支持 OR 括起来分组，所以查两次再合并。
+        $procs = @()
+        $procs += Get-CimInstance Win32_Process -Filter "Name='pythonw.exe'" -ErrorAction SilentlyContinue
+        $procs += Get-CimInstance Win32_Process -Filter "Name='python.exe'" -ErrorAction SilentlyContinue
+        $procs |
             Where-Object { $_.CommandLine -and $_.CommandLine -like '*expander.py*' } |
             ForEach-Object {
                 Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue
@@ -208,13 +230,19 @@ else {
 
 # ---- 5. 旧数据目录 ----
 Say '[5/7] 旧数据目录'
-$legacy = Join-Path $ComfyRoot 'comfyui-console-data'
-if ($KeepData) {
-    Say ("  保留：{0}" -f $legacy)
-    $script:kept.Add($legacy)
+# ComfyRoot 未知时不能拼路径：Join-Path '' 会得到相对路径，再往下删就危险了。
+if (-not $ComfyRoot) {
+    Say '  跳过：配置与 COMFY_ROOT 都没有 comfyRoot，无法定位旧数据目录'
 }
 else {
-    Remove-Target $legacy '旧版 console.db 与 work 日志'
+    $legacy = Join-Path $ComfyRoot 'comfyui-console-data'
+    if ($KeepData) {
+        Say ("  保留：{0}" -f $legacy)
+        $script:kept.Add($legacy)
+    }
+    else {
+        Remove-Target $legacy '旧版 console.db 与 work 日志'
+    }
 }
 
 # ---- 6. profile 挂载（依赖条目 + node_modules 链接）----
@@ -282,9 +310,22 @@ else {
     }
 }
 
-# ---- 7. 包内 work ----
-Say '[7/7] 包内工作目录'
-$work = Join-Path $PkgDir 'work'
+# ---- 7. 运行期工作目录 ----
+Say '[7/7] 运行期工作目录'
+# 令牌、日志、运行期缓存实际在 config.json 的 workDir 里（py/sidecar_auth.py 用
+# os.path.join(WORK_DIR, 'sidecar-token.txt') 定位）。包内的 work\ 一般根本不存在 ——
+# 原来只删它，等于这一步永远是空操作，卸载后 sidecar-token.txt 这份有效凭据留在盘上。
+$work = Read-Cfg 'workDir'
+if (-not $work) { $work = Join-Path $PkgDir 'work' }
+if ($TestRoot) { $work = Join-Path $TestRoot 'work' }
+if (Test-Path $work) {
+    # 只清运行期文件，不动用户可能放在同一棵树里的产出（out\ 之类由 config 单独指定）
+    $token = Join-Path $work 'sidecar-token.txt'
+    if (Test-Path $token) {
+        Remove-Item $token -Force -ErrorAction SilentlyContinue
+        if (-not (Test-Path $token)) { Say '  已删除 sidecar-token.txt' }
+    }
+}
 Remove-Target $work '侧车令牌、日志、运行期缓存'
 
 # ---- 汇总 ----

@@ -25,17 +25,32 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 PKG = os.path.dirname(HERE)
 LIB = os.path.join(PKG, 'lib')
 PY = os.path.join(PKG, 'py')
+# 0.9.0：源码迁到 src/**/*.mjs 之后，这个守卫还在扫 lib/（构建产物），
+# 于是真正的源码从来没被检查过 —— 规则等于没有。两棵树都扫，
+# 报表里区分「源码」与「产物」，新超标项一律计入失败。
+SRC = os.path.join(PKG, 'src')
 
 FILE_LIMIT = 1200
 FUNC_LIMIT = 400
 
 # 拆分当天就已经超标的存量，不算回归
 KNOWN_BIG = {
+    # ---- legacy（0.9 前 lib/ 时代，文件已并入 src/ 或删除）----
     'app-console.js': 'Console() 生成页整体，2026-11-10 拆分时就这么大',
     'app-library.js': 'libTab 词库页 + PANEL 组装，同上',
     'app-preview.js': 'PreviewConsole / OutputInspector，同上',
+    # ---- Python 侧车 ----
     'sidecar_aline.py': 'A 线安装/版本/依赖逻辑，待拆',
     'expander.py': '侧车入口与路由聚合，待拆',
+    # ---- src/ 源码树（0.9 迁移后开始被真正扫描，存量超标）----
+    'pages/console.mjs': '生成页 + 词库页 + 卡片编辑整体，对应旧 app-console/app-library',
+    'pages/preview.mjs': '预览与输出检查器，对应旧 app-preview',
+    'ui/reference-image.mjs': '参考图编辑器，含画布交互',
+    'data/graph.mjs': 'buildGraph 节点链拼装，一条长 switch，待按节点类型拆',
+    # 函数级存量（键 = 文件::函数名()，故意不带行号）
+    'data/graph.mjs::buildGraph()': '节点链拼装主函数，待按节点类型拆',
+    'pages/console.mjs::libTab()': '词库页整块，待拆',
+    'ui/reference-image.mjs::ReferenceImageEditor()': '参考图编辑器主体，待拆',
 }
 
 
@@ -90,6 +105,36 @@ def scan_js():
     return rows
 
 
+def scan_src_sizes():
+    """扫真实的源码树 src/**/*.{mjs,js}。
+
+    文件键用相对 src/ 的路径（core/util.mjs 这种），这样 KNOWN_BIG 里能一眼对上。
+    函数级超标这次真的计入失败：原来第三列恒为 False，FUNC_LIMIT 只是摆设。
+    """
+    rows = []
+    if not os.path.isdir(SRC):
+        return rows
+    for root, _dirs, files in os.walk(SRC):
+        for fn in sorted(files):
+            if not (fn.endswith('.mjs') or fn.endswith('.js')):
+                continue
+            p = os.path.join(root, fn)
+            rel = os.path.relpath(p, SRC).replace('\\', '/')
+            try:
+                src = io.open(p, encoding='utf-8').read()
+            except OSError:
+                continue
+            n = src.count('\n') + 1
+            rows.append((rel, n, n > FILE_LIMIT and rel not in KNOWN_BIG))
+            for name, a, b in js_func_spans(src):
+                span = b - a + 1
+                if span > FUNC_LIMIT:
+                    # 函数级用「文件::函数名」当稳定键 —— 行号会随改动漂移，不能进 KNOWN_BIG
+                    key = '%s::%s()' % (rel, name)
+                    rows.append(('  %s L%d-%d %s()' % (rel, a, b, name), span, key not in KNOWN_BIG))
+    return rows
+
+
 def scan_py():
     rows = []
     for fn in sorted(os.listdir(PY)):
@@ -104,20 +149,19 @@ def scan_py():
 
 def main():
     quiet = '--quiet' in sys.argv
-    rows = scan_js() + scan_py()
+    rows = scan_src_sizes() + scan_js() + scan_py()
     bad = [r for r in rows if r[2]]
-    over = [r for r in rows if r[1] > (FUNC_LIMIT if r[0].startswith('  ') else FILE_LIMIT)]
     if not quiet:
         print('文件规模（阈值 %d 行）:' % FILE_LIMIT)
         for name, n, _ in rows:
             if not name.startswith('  '):
                 mark = '!!' if name not in KNOWN_BIG and n > FILE_LIMIT else '  '
                 known = ' (存量)' if name in KNOWN_BIG else ''
-                print('  %s %-22s %5d 行%s' % (mark, name, n, known))
+                print('  %s %-30s %5d 行%s' % (mark, name, n, known))
         longfn = [r for r in rows if r[0].startswith('  ')]
         print('函数规模（阈值 %d 行）: %d 个超标' % (FUNC_LIMIT, len(longfn)))
         for name, n, _ in longfn:
-            print('     %-46s %5d 行' % (name, n))
+            print('     %-52s %5d 行' % (name, n))
     if bad:
         print()
         print('[FAIL] 新增超标 %d 处（不在 KNOWN_BIG 里）:' % len(bad))

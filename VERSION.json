@@ -1,17 +1,17 @@
 {
   "bundle": "dsh-comfy-cards-next + comfyui-cards",
-  "version": "0.8.1",
-  "builtAt": "2026-11-11T19:59:41+0800",
+  "version": "0.9.0",
+  "builtAt": "2026-12-03T15:26:09+0800",
   "components": {
     "plugin": {
       "name": "dsh-comfy-cards-next",
-      "version": "0.8.1",
+      "version": "0.9.0",
       "configVersion": 2,
       "minHost": "0.2.0-rc.2",
       "entry": "plugin/lib/index.js",
       "client": "plugin/lib/client.js",
-      "sidecar": "plugin/expander.py",
-      "probe": "http://127.0.0.1:8199/version"
+      "sidecar": "plugin/py/expander.py",
+      "probe": "http://127.0.0.1:<sidecarPort>/version"
     },
     "skill": {
       "name": "comfyui-cards",
@@ -25,8 +25,8 @@
     "comfyui": "any (with UNETLoader / LoraLoader / VAELoader / CLIPLoader)",
     "ports": {
       "comfyui": 8188,
-      "sidecar": 8199,
-      "dshWeb": 10722
+      "sidecar": 8202,
+      "_note": "以上只是默认值，不是固定值。实际端口以 config.json 的 comfyPort / sidecarPort 为准；安装时可用 -ComfyPort / -SidecarPort 覆盖。DSH web 端口由你的 DSH 进程决定，与本插件无关，故不在此声明。"
     }
   },
   "install": {
@@ -42,7 +42,8 @@
     "LoRA 权重（.safetensors / .ckpt / .pt）",
     "本机 config.json（私人路径）",
     "lora来源.json 真件（只发 lora来源.example.json 占位版）",
-    "构建备份与历史快照（*.bak-* / .build-backup / .bak-old）"
+    "构建备份与历史快照（*.bak-* / .build-backup / .bak-old）",
+    "归档与历史快照（_archive / dead-* 迁移目录）"
   ],
-  "bundleVersion": "0.8.1"
+  "bundleVersion": "0.9.0"
 }

@@ -1,4 +1,4 @@
-# dsh-comfy-cards-next :: in-place updater (PowerShell 5.1 compatible, ASCII only)
+﻿# dsh-comfy-cards-next :: in-place updater (PowerShell 5.1 compatible, ASCII only)
 #
 # Replaces plugin CODE only. Never touches config.json, workDir, cardsDir or outputDir,
 # so an update never needs a reinstall and never loses user data.

@@ -1,7 +1,7 @@
 ---
 name: "comfyui-cards"
-description: "Comfy Cards Next（dsh-comfy-cards-next，旧名 dsh-comfyui-console）插件里角色卡与风格卡的完整机制与自训流程：两种卡存哪、字段（含 conditioning 身份控制）、特征锁与 scope、完整/换装插入、全量卡包导出与三档 API 语义、导入与 dest 路由、缺件下载、分发口径；以及从零训练角色 LoRA / 画风 LoRA / LLLite 身份控制的数据配比、打标口径、超参、评测取件、坑表与画风剥离。风格卡制作流水线（画风 LoRA 为工序的一环）、**角色卡硬规定：不得混入画风**（四条禁止 / 互斥表 / E1–E3 验收 / 配套超参）；出图侧生成参数与采样（底模、剂量、分辨率、种子对照、症状对照）；工作流与节点链（三份工作流、节点顺序、三种导入、改完必重建）；侧车 74 条 HTTP 接口（鉴权、分组、常用调用）；**角色卡可迁移三件套**（`baseModels` 必须存 ComfyUI 清单全名带扩展名、`training` 训练记录、`regression` 回归锚）与训练收尾自动标注（`train.ps1 -Card` + `annotate_card.py`）。另有词库小卡片（胶囊词条）：卡片网格、分类与「全部」、胶囊中文备注、胶囊词性（正/负/自）与按词性插入、拖拽排序与换分类、`dsh-dict-cards` JSON 导入导出。用户提到角色卡、风格卡、特征锁、插入、导出卡、导入卡、.dslcard、.dslrecipe、卡包、LoRA 内嵌、LLLite 身份控制、训练 LoRA、数据集打标、caption、重训、画风剥离、facetraining、不得混入画风、画风串味、生成参数、剂量、同 seed 对照、工作流 JSON、节点顺序、侧车接口、8199、词库、词条、小卡片、胶囊、正负词性、拖拽排序、**风格卡空间层（背景假 / 人物像贴图 / 粗糙 / 和角色不统一时查 §11A.6：`detailed background` `contact shadow` `detailed background` `contact shadow` 2 词必进卡、另 4 词按需，场景词也进卡）**、词库导出时才加载。**机器上还没装 ComfyUI 或没有任何底模时**，先按 §0.2 给「装 ComfyUI + 装 Anima 三件套」的下载与自检流程，再进制卡流程。"
-whenToUse: "要新建/修改/导入/导出/分发角色卡或风格卡——**此时第一动作是贴 §0.0 的三档表（A 提示词卡 / B + 角色 LoRA / C + 身份控制）与预计时间，等用户选档后才能动手；未选档前不建卡、不生成数据集、不开训**；**若这台机器还没装 ComfyUI（8188 不通）或没有任何底模（diffusion_models 与 checkpoints 都空），先按 §0.2 装 ComfyUI + Anima 三件套并自检，不要跳到制卡**；要调特征锁与 scope；要配或排查 LLLite 身份控制；要从零训练或重训角色 LoRA、画风 LoRA、LLLite，要准备数据集与打标、定超参、评测挑选存档、做画风剥离；要给风格卡加画风 LoRA 或按两档完整度推进；要落实「角色卡不得混入画风」这条硬规定（打标禁词、素材口径、E1 换画风 LoRA / E2 删画风词 / E3 秩检查验收、16/8 与 1e-5 配套超参）；要定出图参数（底模、剂量 0.45–0.55、分辨率桶、同 seed 对照）或按症状反查原因；要改工作流 JSON、调节点顺序、用拖拽导入、判断要不要重建 client.js；要调侧车 8199 的接口（鉴权三件套、/version 自检、/lllite/resolve、/loras/import、/dir/write）；要判断一张角色卡/风格卡做完了没有（LoRA / cond 图 / LLLite 权重 / 三把锁齐不齐，A·B·C 哪一档）、按流水线顺序推进制作、或判断某次改动是否需要重建 client.js 或重启侧车；要核对卡包往返与验收命令时；要改词库小卡片（胶囊词性、拖拽、导入导出）或排查 `xxx is not defined` 时。"
+description: "Comfy Cards Next（dsh-comfy-cards-next，旧名 dsh-comfyui-console）插件里角色卡与风格卡的完整机制与自训流程：两种卡存哪、字段（含 conditioning 身份控制）、特征锁与 scope、完整/换装插入、全量卡包导出与三档 API 语义、导入与 dest 路由、缺件下载、分发口径；以及从零训练角色 LoRA / 画风 LoRA / LLLite 身份控制的数据配比、打标口径、超参、评测取件、坑表与画风剥离。风格卡制作流水线（画风 LoRA 为工序的一环）、**角色卡硬规定：不得混入画风**（四条禁止 / 互斥表 / E1–E3 验收 / 配套超参）；出图侧生成参数与采样（底模、剂量、分辨率、种子对照、症状对照）；工作流与节点链（三份工作流、节点顺序、三种导入、改完必重建）；侧车 74 条 HTTP 接口（鉴权、分组、常用调用）；**角色卡可迁移三件套**（`baseModels` 必须存 ComfyUI 清单全名带扩展名、`training` 训练记录、`regression` 回归锚）与训练收尾自动标注（`train.ps1 -Card` + `annotate_card.py`）。另有词库小卡片（胶囊词条）：卡片网格、分类与「全部」、胶囊中文备注、胶囊词性（正/负/自）与按词性插入、拖拽排序与换分类、`dsh-dict-cards` JSON 导入导出。用户提到角色卡、风格卡、特征锁、插入、导出卡、导入卡、.dslcard、.dslrecipe、卡包、LoRA 内嵌、LLLite 身份控制、训练 LoRA、数据集打标、caption、重训、画风剥离、facetraining、不得混入画风、画风串味、生成参数、剂量、同 seed 对照、工作流 JSON、节点顺序、侧车接口、8202、词库、词条、小卡片、胶囊、正负词性、拖拽排序、**风格卡空间层（背景假 / 人物像贴图 / 粗糙 / 和角色不统一时查 §11A.6：`detailed background` `contact shadow` `detailed background` `contact shadow` 2 词必进卡、另 4 词按需，场景词也进卡）**、词库导出时才加载。**机器上还没装 ComfyUI 或没有任何底模时**，先按 §0.2 给「装 ComfyUI + 装 Anima 三件套」的下载与自检流程，再进制卡流程。"
+whenToUse: "要新建/修改/导入/导出/分发角色卡或风格卡——**此时第一动作是贴 §0.0 的三档表（A 提示词卡 / B + 角色 LoRA / C + 身份控制）与预计时间，等用户选档后才能动手；未选档前不建卡、不生成数据集、不开训**；**若这台机器还没装 ComfyUI（8188 不通）或没有任何底模（diffusion_models 与 checkpoints 都空），先按 §0.2 装 ComfyUI + Anima 三件套并自检，不要跳到制卡**；要调特征锁与 scope；要配或排查 LLLite 身份控制；要从零训练或重训角色 LoRA、画风 LoRA、LLLite，要准备数据集与打标、定超参、评测挑选存档、做画风剥离；要给风格卡加画风 LoRA 或按两档完整度推进；要落实「角色卡不得混入画风」这条硬规定（打标禁词、素材口径、E1 换画风 LoRA / E2 删画风词 / E3 秩检查验收、16/8 与 1e-5 配套超参）；要定出图参数（底模、剂量 0.45–0.55、分辨率桶、同 seed 对照）或按症状反查原因；要改工作流 JSON、调节点顺序、用拖拽导入、判断要不要重建 client.js；要调侧车 8202 的接口（鉴权三件套、/version 自检、/lllite/resolve、/loras/import、/dir/write）；要判断一张角色卡/风格卡做完了没有（LoRA / cond 图 / LLLite 权重 / 三把锁齐不齐，A·B·C 哪一档）、按流水线顺序推进制作、或判断某次改动是否需要重建 client.js 或重启侧车；要核对卡包往返与验收命令时；要改词库小卡片（胶囊词性、拖拽、导入导出）或排查 `xxx is not defined` 时。"
 ---
 
 ## 0. 维护本文件的规约：不写私人资产（2026-11-10 起，硬规定）
@@ -24,7 +24,7 @@ whenToUse: "要新建/修改/导入/导出/分发角色卡或风格卡——**�
 **改完必须自检**（残留必须为 0）：
 
 ```bash
-# 资产词表放工作区外（<工作区>\日志\资产词表.txt），每行一个：角色名 / 卡 id / LoRA 名 / 来源代号。
+# 资产词表放工作区外（D:\dsh\日志\资产词表.txt），每行一个：角色名 / 卡 id / LoRA 名 / 来源代号。
 # 词本身不要写进本文件 —— 否则自检会命中规则自己。
 grep -nEf <资产词表> SKILL.md          # 命中数必须为 0
 
@@ -95,34 +95,34 @@ grep -nE '\.safetensors' SKILL.md | grep -vE '(ROLE|STYLE|src)[_A-Za-z0-9-]*\.sa
 
 | 本机路径 | 含义 | 换机器时替换成 |
 |---|---|---|
-| `<DSH目录>\.dsh\` | **DSH_HOME**：插件、技能、profile 都在这 | 你的 `$DSH_HOME` |
-| `<工作区>\` | 会话工作区（卡、数据集、脚本、日志、交付区） | 你的工作区根 |
-| `<工作区>\本地绘画\角色卡` | 角色卡 / 风格卡的默认 `cardsDir` | 任意目录，写进 `config.json` 的 `cardsDir` |
-| `<ComfyUI父目录>\` | ComfyUI 便捷根（junction），模型在 `models\` | 你的 ComfyUI 根 |
-| `<ComfyUI父目录>\venv312\Scripts\python.exe` | 装了依赖的 Python（渲染 / 合成脚本用） | 你的 Python 3.10+ |
-| `<ComfyUI父目录>\runtime\python312\pythonw.exe` | 侧车用（无控制台）Python | 你的 `pythonw.exe` |
+| `D:\dshl\.dsh\` | **DSH_HOME**：插件、技能、profile 都在这 | 你的 `$DSH_HOME` |
+| `D:\dsh\` | 会话工作区（卡、数据集、脚本、日志、交付区） | 你的工作区根 |
+| `D:\dsh\本地绘画\角色卡` | 角色卡 / 风格卡的默认 `cardsDir` | 任意目录，写进 `config.json` 的 `cardsDir` |
+| `D:\paint\` | ComfyUI 便捷根（junction），模型在 `models\` | 你的 ComfyUI 根 |
+| `D:\paint\venv312\Scripts\python.exe` | 装了依赖的 Python（渲染 / 合成脚本用） | 你的 Python 3.10+ |
+| `D:\paint\runtime\python312\pythonw.exe` | 侧车用（无控制台）Python | 你的 `pythonw.exe` |
 
 **正文命令块里的写法约定**（2026-10-22 按使用报告补）：为了不把占位符塞进每个代码块，命令块里保留作者机器的真实路径，读的时候按下表替换——
 **但叙述与判断一律用占位符**，两者不要混：
 
 | 占位符 | 指什么 | 作者机器实测值 |
 |---|---|---|
-| `$DSH_HOME` | DSH 主目录（插件、技能、profile） | `<DSH目录>\.dsh` |
-| `$WORKSPACE` | 会话工作区（卡、数据集、脚本、日志、交付区） | `<工作区>` |
-| `$COMFY_ROOT` | ComfyUI 根（`main.py` 所在层） | `<ComfyUI父目录>` |
-| `$PYTHON` | 装了 sd-scripts 依赖的 Python | `<ComfyUI父目录>\venv312\Scripts\python.exe` |
-| `$PYTHONW` | 侧车用的无控制台 Python | `<ComfyUI父目录>\runtime\python312\pythonw.exe` |
+| `$DSH_HOME` | DSH 主目录（插件、技能、profile） | `D:\dshl\.dsh` |
+| `$WORKSPACE` | 会话工作区（卡、数据集、脚本、日志、交付区） | `D:\dsh` |
+| `$COMFY_ROOT` | ComfyUI 根（`main.py` 所在层） | `D:\paint` |
+| `$PYTHON` | 装了 sd-scripts 依赖的 Python | `D:\paint\venv312\Scripts\python.exe` |
+| `$PYTHONW` | 侧车用的无控制台 Python | `D:\paint\runtime\python312\pythonw.exe` |
 
-**注意 `<工作区>` 与 `<DSH目录>\.dsh` 只差一个字母**，含义完全不同（工作区 vs DSH 主目录）。照文档排查时先确认自己在哪个根下。
+**注意 `D:\dsh` 与 `D:\dshl\.dsh` 只差一个字母**，含义完全不同（工作区 vs DSH 主目录）。照文档排查时先确认自己在哪个根下。
 
 **探路命令：动手前先跑这个，五个关键路径全 True 才继续**
 
 ```powershell
-$DSH_HOME  = '<DSH目录>\.dsh'
-$WORKSPACE = '<工作区>'
-$COMFY_ROOT= '<ComfyUI父目录>'
-$PYTHON    = '<ComfyUI父目录>\venv312\Scripts\python.exe'
-$PYTHONW   = '<ComfyUI父目录>\runtime\python312\pythonw.exe'
+$DSH_HOME  = 'D:\dshl\.dsh'
+$WORKSPACE = 'D:\dsh'
+$COMFY_ROOT= 'D:\paint'
+$PYTHON    = 'D:\paint\venv312\Scripts\python.exe'
+$PYTHONW   = 'D:\paint\runtime\python312\pythonw.exe'
 @(
   @{p = "$COMFY_ROOT\ComfyUI\main.py";                                  what = 'ComfyUI 主程序' },
   @{p = "$COMFY_ROOT\ComfyUI\custom_nodes";                             what = '自定义节点目录' },
@@ -130,7 +130,7 @@ $PYTHONW   = '<ComfyUI父目录>\runtime\python312\pythonw.exe'
   @{p = "$COMFY_ROOT\sd-scripts\anima_train_network.py";                what = '角色/画风 LoRA 训练器（sd-scripts）' },
   @{p = "$PYTHON";                                                        what = '训练用 Python' },
   @{p = "$PYTHONW";                                                       what = '侧车 Python' },
-  @{p = "$DSH_HOME\plugins\dsh-comfy-cards-next\plugin\expander.py";   what = '插件侧车' }
+  @{p = "$DSH_HOME\plugins\dsh-comfy-console-merge\plugin\expander.py";   what = '插件侧车' }
 ) | ForEach-Object { "{0,-58} {1,-8} {2}" -f $_.p, (Test-Path $_.p), $_.what }
 ```
 
@@ -138,9 +138,30 @@ $PYTHONW   = '<ComfyUI父目录>\runtime\python312\pythonw.exe'
 
 # 角色卡 / 风格卡 机制与用法（Comfy Cards Next / dsh-comfy-cards-next）
 
-插件目录 `<DSH目录>\.dsh\plugins\dsh-comfy-cards-next\plugin\`（2026-11-03 起产品名 **Comfy Cards Next**，包名 `dsh-comfy-cards-next`；旧名 `dsh-comfyui-console` 已停用）：
-`lib\app.js`（源码，界面主体）、`lib\dict.js`、`lib\presets.js`、`lib\workflow.js`、
-`lib\client.js`（**浏览器只加载这个，由上面四份拼接生成**）、`expander.py`（侧车 :8199）、`config.json`、`lora来源.json`。
+插件目录 `D:\dshl\.dsh\plugins\dsh-comfy-console-merge\plugin\`
+（2026-11-03 起产品名 **Comfy Cards Next**，包名 `dsh-comfy-cards-next`；旧名 `dsh-comfyui-console` 已停用）。
+
+**注意目录名与包名不一致**：包名是 `dsh-comfy-cards-next`，实际目录是 `dsh-comfy-console-merge`。
+`plugins\dsh-comfy-cards-next\plugin` 已是**空壳**（只剩历史日志，没有 `package.json`），
+`cordis.patch.yml` 里也这么写着。照本文档查路径时认 `dsh-comfy-console-merge`。
+
+### 目录结构（0.9 起：ESM 源码 + 单文件产物）
+
+| 位置 | 内容 |
+|---|---|
+| `src\**\*.mjs` | **源码，49 个 ESM 模块**（`entry` / `plugin` / `app` / `pages\` / `ui\` / `core\` / `data\`） |
+| `lib\client.js` | **浏览器只加载这个**，由 `tools/build.mjs` 从 `src` 打包（约 2.1 MB 单文件） |
+| `lib\index.js` | 插件入口（`package.json` 的 `main`） |
+| `py\*.py` | 侧车（46 个，端口 **8202**） |
+| `tools\build.mjs` | 打包器：`src/**/*.mjs` → `lib/client.js` |
+| `tests\*.mjs` | **19 项门禁**（见文末「构建与门禁」） |
+| `config.json` | `sidecarPort=8202` / `comfyPort=8188` / `comfyRoot` / `cardsDir` |
+| `_archive\` | 迁移归档（`legacy-20261201` 是门禁的数据源，别删） |
+
+**0.9 之前的四份拼接结构（`lib\app.js` + `dict.js` + `presets.js` + `workflow.js` +
+`dictcard.js` + `online_models.js` → `build_client.py`）已整体淘汰。** 本文档正文里
+若还提到 `lib\app.js` 里的某个函数，去 `src` 下按同名搜索（多数已迁到
+`src\pages\console.mjs` / `src\ui\kit.mjs` / `src\ui\dictcard.mjs`）。
 
 ## 0. 机制变动（2026-10-20 这轮）
 
@@ -159,8 +180,8 @@ $PYTHONW   = '<ComfyUI父目录>\runtime\python312\pythonw.exe'
 - **拖拽**：同分类拖动改顺序（`USER.order[分类]`），拖到分类 chip 换分类（自建卡真搬，内置卡转自建 + 原分类 `hidden`）。
 - **胶囊备注**：`USER.capNote[标签]`，卡片上显示中文备注，没有才退回词库中文名。
 - **导入导出**：`dsh-dict-cards` v1 JSON，顶层 `notes` + `tagPol`；老包的 `cards[].polarity` 导入时摊到该卡每颗胶囊。
-- **组件拆文件**：编辑弹层与输入行搬到 `lib/dictcard.js`（第五个拼接段），构建脚本 `SOURCES` 变成 `('dict','presets','workflow','dictcard','app')`。
-- 词库改动的**唯一**生效路径：改源码 → `build_client.py` → 刷新页面（`lib/dict.js` 一行没动，用户增量只进 `USER.frags`）。
+- **组件拆文件**：编辑弹层与输入行拆成独立模块。（当时是「第五个拼接段」；0.9 起改成 ESM，即 `src\ui\dictcard.mjs`，由 `tools/build.mjs` 按 import 图收集，不再有 `SOURCES` 顺序概念。）
+- 词库改动的**唯一**生效路径：改源码 → `tools/build.mjs` → 刷新页面（`lib/dict.js` 一行没动，用户增量只进 `USER.frags`）。
 
 ## 0.2 环境闸门：没装 ComfyUI / 没有任何底模时，先补环境再谈卡（2026-11-03 起）
 
@@ -196,9 +217,9 @@ Get-ChildItem $COMFY_ROOT\models\text_encoders\*.safetensors, $COMFY_ROOT\models
 ### 装 ComfyUI（约 10 分钟）
 
 1. 下载 Windows 便携版（自带 Python 与依赖，解压即用）：[ComfyUI Portable for Windows](https://docs.comfy.org/installation/comfyui_portable_windows)；发布页 <https://github.com/comfyanonymous/ComfyUI/releases> 里的 `ComfyUI_windows_portable_nvidia.7z`。
-2. 解压到**不含空格和中文**的路径（如 `<ComfyUI父目录>\ComfyUI`），双击 `run_nvidia_gpu.bat`。
+2. 解压到**不含空格和中文**的路径（如 `D:\paint\ComfyUI`），双击 `run_nvidia_gpu.bat`。
 3. 首次启动会自己装 torch，看到 `To see the GUI go to: http://127.0.0.1:8188` 才算起来（8 GB 卡冷启约 36 秒）。
-4. 回到插件：`powershell -File install.ps1 -ComfyRoot <ComfyUI父目录> -PythonExe <ComfyUI父目录>\venv312\Scripts\python.exe`，再重启侧车。
+4. 回到插件：`powershell -File install.ps1 -ComfyRoot D:\paint -PythonExe D:\paint\venv312\Scripts\python.exe`，再重启侧车。
 
 ### 装 Anima（三件套，合计约 5.3 GB）
 
@@ -231,10 +252,10 @@ Invoke-RestMethod http://127.0.0.1:8188/object_info/UNETLoader | ConvertTo-Json 
 
 | | 角色卡 | 风格卡 |
 |---|---|---|
-| 存放 | **磁盘为底稿**：`config.json` 的 `cardsDir`（当前 `<工作区>\本地绘画\角色卡`），侧车 `/cards` 扫描；**0.7.47 起前端启动会拉一次并打 `fromDisk` 标记**（旧版只读 localStorage，见下） | **浏览器 localStorage**，换机器/换浏览器不带，只能靠导出导入搬家 |
+| 存放 | **磁盘为底稿**：`config.json` 的 `cardsDir`（当前 `D:\dsh\本地绘画\角色卡`），侧车 `/cards` 扫描；**0.7.47 起前端启动会拉一次并打 `fromDisk` 标记**（旧版只读 localStorage，见下） | **浏览器 localStorage**，换机器/换浏览器不带，只能靠导出导入搬家 |
 | 扫描规则 | 只扫该目录**根层、不递归、只认 `.json`、按 mtime 升序**，面板按 `name` upsert ⇒ **后读到的盖前读到的** | 面板内状态，按 `name` + 分类去重覆盖 |
 | 回写 | 面板保存/改锁 → `/cards/write` 写回它来自的 `__file`（按 id 匹配那张） | 只落 localStorage |
-| 归集目录 | `<工作区>\本地绘画\角色卡\` | `<工作区>\本地绘画\画风\` |
+| 归集目录 | `D:\dsh\本地绘画\角色卡\` | `D:\dsh\本地绘画\画风\` |
 
 **同一目录里绝不要留两张同名卡**：会互相盖，表现为「锁丢了」「标签变少」。历史版挪进子目录（扫描不进子目录）。
 
@@ -424,15 +445,15 @@ CLIPLoader(qwen_3_06b_base, type=qwen_image) + VAELoader(qwen_image_vae)
 | 面板上锁变少/标签变少 | 同目录两张同名卡，后读的盖前读的 | 只留一张，历史版挪子目录 |
 | 改名保存后盘上多出一张 | 老版 `_cards_write` 只按 name 匹配 | 已修：先按 id 匹配；确认卡里有 `id` |
 | `/cards/write` 报 `path 不在角色卡目录内` | 侧车只允许写 `cardsDir` | 用面板保存，别手改 `path` |
-| 从别的网页调 8199 返回 403 | Origin 白名单只放行本机（127.0.0.1 / localhost / [::1]） | 正常现象；本机页面与 curl（不带 Origin）不受影响 |
+| 从别的网页调 8202 返回 403 | Origin 白名单只放行本机（127.0.0.1 / localhost / [::1]） | 正常现象；本机页面与 curl（不带 Origin）不受影响 |
 | 卡面统计行不见了 | 2026-10-20 按要求删除（角色卡与风格卡都删） | 统计在编辑器里看 |
 | 卡导入成功但角色不像 | 自训 LoRA 没内嵌（发了 `.json`/`recipe`） | 重发全量卡包 |
 | 锁写了却不生效 | ①老版插件不认 `locks`；②`scope` 选错 | 升级插件 / 改 scope |
 | 强度档显示 degraded：权重文件不存在 | 权重没 staging 到 `models/model_patches` | 重新插入卡触发 resolve；检查 `COMFY_ROOT` 与 `lllite-index.json` |
 | 档位显示 blocked：sha256 不匹配 | 控制图被换过或拿错文件 | 恢复原图或在编辑器重设该档 |
 | 裙子越出越长 | 正向写了长度修饰词，或长度闸被挪出服饰锁 | 正向只写 `black skirt`，闸词留在服饰锁 |
-| 改了 `app.js` 界面没变 | 浏览器只加载 `lib\client.js` | `python plugin\tools\build_client.py` 重建，刷新；仍不变就重启 `dsh web`（模块按进程缓存） |
-| 侧车改动不生效 | `expander.py` 由 8199 那个 pythonw 进程加载 | 停 8199 的 PID 后重新拉起（见第 10 节） |
+| 改了 `src\**\*.mjs` 界面没变 | ①浏览器只加载 `lib\client.js`，源码不重建等于没改；②ESM 缓存是**按进程**的，刷新页面不够 | `node tools/build.mjs` → 重启 `dsh web` → Ctrl+Shift+R。三步缺一不可 |
+| 侧车改动不生效 | `expander.py` 由 8202 那个 pythonw 进程加载 | 停 8202 的 PID 后重新拉起（见第 10 节） |
 | 词库卡片一渲染就 `capNoteOf is not defined` | 助手写在 `app.js` 顶格，但实际落在 `genTab` 的嵌套作用域（该文件从 `condForSave` 起有一层历史错层），模块级的 `dictcard.js` 看不见 | 把用到的符号提到模块级（`allLib()` 之后）；跑 `日志\probe-client-scope.js` 验证 |
 | 新建卡报 `dictCardTargetCat is not defined` | 同上，`PR_HOME_CAT` + `dictCardTargetCat` 一起在嵌套作用域 | 两个一起提到模块级 |
 | 拖拽调好的顺序换机器就没了 | 顺序只在 `USER.order[分类]`（localStorage），导出 JSON 不含它 | 关键顺序靠分类拆分；要带走就重排一次 |
@@ -441,46 +462,59 @@ CLIPLoader(qwen_3_06b_base, type=qwen_image) + VAELoader(qwen_image_vae)
 | 点「导入」没反应、拖 .json 也没反应（Electron / 桌面版） | `display:none` 的 `<input type=file>` 走 label 代理失效；拖拽拿不到 `dataTransfer.files`（主进程没转发） | 0.7.47 起 input 改成透明 overlay 覆盖按钮，并加了「粘贴 JSON」兜底；导入失败会有「收到文件：…」提示 |
 | 按技能 §11.9 找不到 `anima_train_network.py` 等训练脚本 | 技能旧版没写脚本出处（只写了作者机器路径） | 见 §11「获取方式」：全部来自 kohya-ss/sd-scripts 上游，`git clone` 后即得 |
 | 按技能找 `train.ps1` / `style_check.py` / `make-lora-sheet*.py` 找不到 | 这些是作者本地脚本，旧版没随技能分发（2026-10-22 报告问题 1 的同类） | 0.7.47 起随技能放在 `$DSH_HOME\skills\comfyui-cards\scripts\`（`scripts\README.md` 给换机命令） |
-| `train.ps1` 一跑就 `required file missing: <ComfyUI父目录>\...` | 参数默认值指向作者机器 | 显式传 `-Ckpt -Vae -Qwen3 -VPy -Trainer`（README 有整段示例） |
+| `train.ps1` 一跑就 `required file missing: D:\paint\...` | 参数默认值指向作者机器 | 显式传 `-Ckpt -Vae -Qwen3 -VPy -Trainer`（README 有整段示例） |
 | 侧车报「底模不在本机」，但文件确实在 `models\diffusion_models\` | `baseModels` 存了短名（去扩展名），侧车对的是 `/object_info` 清单全名 | 改成带 `.safetensors` 的全名；`annotate_card.py` 0.7.130 起已保留扩展名（见 §2.1） |
 | 编辑器「底模」输入框永远是空的，一保存底模就没了 | `editCard` 组装 `cardEdit` 时没带 `baseModels` / `baseModelsText` / `training` / `regression` | 0.7.130 已修；老版本只能在保存前手填，否则每存必清空 |
 | 底模填了又变空，但编辑器里明明有值 | `_cardBm` 判断写的是「`baseModelsText` 非 null 就优先」，空字符串把已有数组吃掉了 | 0.7.130 改成「非空文本才优先」（`txt \|\| arr`） |
 | 生成页提示词输入框每敲一个字就失焦，必须重新点 | `genTab` / `styleCardTab` / `cardTab` 是 `Console` 内的**嵌套函数**，`h(genTab)` 每次渲染都是新组件类型 → React 卸载重建整棵子树。`key` 拦不住，key 只能区分兄弟，不能对抗 type 变化 | 改成**内联调用** `genTab()`；前提是那三个函数**零 hooks**，有 hooks 会 #300 白屏。`libTab` / `presetTab` 是模块级且有 hooks，仍用 `h()` |
 | 卡的 `parts.proportion` 填了比例词，出图却完全不生效 | `proportion` 原本是**风格卡**专属段，角色卡 `CARD_ORDER` 里没有它，`joinCardParts` 遍历时直接跳过 | 0.7.130 起 `CARD_ORDER` / `CF_ORDER` 都含 `proportion`，`joinCardParts` / `cfTagsOf` 走 `proportionTags` 展开（兼容老卡数组与 `{preset,custom}`） |
-| `build_client.py` 报「client.js 分段标记不对：……（应为 [...,'online_models','app']）」 | `SOURCES` 漏了新源码模块（`randomlib` 曾被漏掉），断言失败 | 把缺的模块名按实际拼接顺序补进 `build_client.py` 的 `SOURCES` |
-| 给 `train.ps1` 加中文默认路径后训练直接乱码 | PS 5.1 按 GBK 解码无 BOM 的 `.ps1`，文件必须是**纯 ASCII** | 中文路径用字符码拼：`'<工作区>\' + [char]0x672C + ...`；改完查非 ASCII 字节数为 0 |
+| 产物里出现裸 `import {` / `export `，语法检查红 | 打包器的 import 正则是**单行**的，多行 `import {\n …\n} from '…'` 不会被改写，原样漏进产物 | 把 import 压成单行。`tests/` 里跑一遍产物语法就能抓到 |
+| 整个页面白屏，`Minified React error #130 ... args[]=undefined` | 循环依赖：`__r()` 返回的是**未填充的空 exports**，环上解构出来全是永久 `undefined`，`createElement(undefined)` 就是 #130 | `node tests/cycles.mjs` 找环；拆法见 §23.4 |
+| 某个组件突然 `undefined`，但源码里明明 export 了 | 同上，静态 export 检查查不出「源码有、运行期在环上被解构掉」 | 同上 |
+| 跨模块写一个 `let` 导出 → `TypeError: Assignment to constant variable` | 产物里 import 是 `const { X } = __r(…)` 解构，不是 live binding | 改成 `getX()` / `setX()` |
+| 给 `train.ps1` 加中文默认路径后训练直接乱码 | PS 5.1 按 GBK 解码无 BOM 的 `.ps1`，文件必须是**纯 ASCII** | 中文路径用字符码拼：`'D:\dsh\' + [char]0x672C + ...`；改完查非 ASCII 字节数为 0 |
 | `id` 与 `name` 不一致，跑完回归锚按名字找不到图 | `runRegression` 的出图前缀用 `d.id` | 统一 `id` 与 `name`，或按 `id` 去找图 |
+| **导出全量卡包，结果只有 LoRA，控制图和 LLLite 权重一个都没进** | 卡的 `conditioning.enabled` 是 `false`。`_cond_hydrate` 第一句就是 `if not cond.get('enabled'): return c`，侧表的图与权重一律不灌 | 先在编辑器里把身份控制打开再导出。核对：`python -c "import json;print(json.load(open(r'<卡>.json',encoding='utf-8'))['conditioning']['enabled'])"`。**235 MB 才说明带全了，80–90 MB 只是 LoRA** |
+| 容器体积对不上预期（87 MB vs 235 MB） | 同上。87 MB ≈ 一支 LoRA；235 MB ≈ LoRA + 2 支 patch + 6 张控制图 | 读 header 数路由：`{'lora':1,'patch':2,'asset':6}` 才是全量 |
+| 同一个卡包第二次导入"秒过"，看不出有没有真解 | `sha256` 命中已有的 `models/loras` 或 `_cond/assets.json` → `dedup: reused`，不读容器字节 | 属正常去重。**代价是：一个被截断的包，只要权重本地已有，也会返回 ok=True**。要验完整性就删掉本地权重再导，或看返回里的 `written` 而不是 `ok` |
+| `/cards/import` 返回 `ok=True` 但 `written/skipped/bad` 全空，卡没进面板 | 这个接口**不建卡**：它只把 `conditioning.presets[*].image.b64` 落成 `_cond/*.png` 并登记 `assets.json`（docstring 第一句就写着）。卡里没有 `conditioning` 就什么都不做 | 建卡走 `POST /dir/write {kind:'cards', card, path}`；纯 JSON 导入也走它。`/cards/import` 只负责「自包含卡的控制图落地」 |
+| 改名保存后盘上多出一张 | `_dir_write` 在「没传 `path` 且卡名也变了」时无从判断是同一张卡（0.7.78 的 conflict 分支：同名不同内容另存 `-2`，不静默覆盖） | 前端每次保存都传 `path`，正常使用不受影响。手工调接口时要带上原 `path` |
+| 自包含 JSON 里 `enabled=false` 的卡也带了全部图的 b64 | `/cards/selfcontained` 不检查 `enabled`，无条件内联（它的用途是完整备份，与导出卡包是两个口径） | 正常现象。两份口径不一致是刻意的，别按其中一个去推断另一个 |
 
 ## 10. 验收与命令
 
 ```powershell
 # ⚠ 本块路径是作者机器示例：按 §0 的表换成你的 $PYTHON / $PYTHONW / $DSH_HOME / $COMFY_ROOT
 # 侧车实扫角色卡
-Invoke-RestMethod http://127.0.0.1:8199/cards | ConvertTo-Json -Depth 4 -Compress
+Invoke-RestMethod http://127.0.0.1:8202/cards | ConvertTo-Json -Depth 4 -Compress
 
 # 身份控制解析（把卡的 conditioning 与画布尺寸丢进去，看 resolved/degraded/blocked）
 #   POST /lllite/resolve  {dir, card, framing, canvas:[1024,1408]}
 
-# 重建浏览器包（五份源码 dict/presets/workflow/dictcard/app → client.js；改完任一源码必做）
-& <ComfyUI父目录>\venv312\Scripts\python.exe <DSH目录>\.dsh\plugins\dsh-comfy-cards-next\plugin\tools\build_client.py
-& <ComfyUI父目录>\venv312\Scripts\python.exe <DSH目录>\.dsh\plugins\dsh-comfy-cards-next\plugin\tools\build_client.py --check   # 只比对
+# 重建浏览器包（src/**/*.mjs 49 个 ESM 模块 → lib/client.js；改完任一源码必做）
+#   .mjs 用 node 跑，不要用 python；且重建后必须重启 dsh web（ESM 缓存按进程）
+Push-Location D:\dshl\.dsh\plugins\dsh-comfy-console-merge\plugin
+node tools/build.mjs
+node tools/build.mjs --check      # 只比对产物与源码是否一致，不写盘
+node tests/run-all.mjs            # 19 项门禁
+Pop-Location
 
 # 卡的可迁移性校验（底模 / training / regression 三项；ComfyUI 起着才真查底模）
 #   POST /cards/validate  {card:{baseModels:[...], training:{...}, regression:{...}}}
 #   返回 missingBaseModels / presentBaseModels / notes
 
 # 训练结束后补标底模（只想看不写就加 --dry-run）
-& <ComfyUI父目录>\venv312\Scripts\python.exe <DSH目录>\.dsh\skills\comfyui-cards\scripts\annotate_card.py `
+& D:\paint\venv312\Scripts\python.exe D:\dshl\.dsh\skills\comfyui-cards\scripts\annotate_card.py `
   --card CARD_B --base anima-aesthetic-v1.1.safetensors
 # 重启侧车
-Get-NetTCPConnection -LocalPort 8199 -State Listen | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force }
-Start-Process <ComfyUI父目录>\runtime\python312\pythonw.exe -ArgumentList 'expander.py','--port','8199' `
-  -WorkingDirectory <DSH目录>\.dsh\plugins\dsh-comfy-cards-next\plugin -WindowStyle Hidden
+Get-NetTCPConnection -LocalPort 8202 -State Listen | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force }
+Start-Process D:\paint\runtime\python312\pythonw.exe -ArgumentList 'expander.py','--port','8202' `
+  -WorkingDirectory D:\dshl\.dsh\plugins\dsh-comfy-console-merge\plugin -WindowStyle Hidden
 ```
 
 - 硬验收 = 打包/解包往返：`POST /stylecards/pack`（元数据在 `X-Card-Meta`）→ `POST /stylecards/unpack`（二进制 body）→ 比对 `tags`/`parts`/`neg`/`note`/`locks`/`conditioning` 逐项相等，且 `_cond/assets.json` 的 key 与卡里 `presets[*].asset` 对得上。
 - 改卡 JSON 一律 UTF-8 **无 BOM**，写完 `json.loads` 过一次。
-- ComfyUI 8188、侧车 8199、DSH web 10722（根路径 401，不能直接取在线 bundle，只能读磁盘文件）。
+- ComfyUI 8188、侧车 8202、DSH web 10722（根路径 401，不能直接取在线 bundle，只能读磁盘文件）。
 
 ## 11. 角色卡制作流水线（总纲：角色 LoRA / 身份控制 / LLLite / 特征锁 都算"制作过程"）
 
@@ -562,11 +596,11 @@ $c = (Get-Content "$CARD_DIR\<名>.json" -Raw | ConvertFrom-Json).cards[0]
 **工具链**
 
 ```
-训练器   <ComfyUI父目录>\sd-scripts\
+训练器   D:\paint\sd-scripts\
            anima_train_network.py              角色/画风 LoRA
            anima_train_control_net_lllite.py   LLLite（28 模块 / 7,758,752 参数）
            networks\convert_anima_lora_to_comfy.py   ANIMA → ComfyUI 格式
-解释器   <ComfyUI父目录>\venv312\Scripts\python.exe
+解释器   D:\paint\venv312\Scripts\python.exe
 启动器   $DSH_HOME\skills\comfyui-cards\scripts\train.ps1   （随技能分发，参数化，见下）
 底模     anima-base-v1.0（画风） / anima-aesthetic-v1.1（角色）
          + qwen_3_06b_base.safetensors（TE） + qwen_image_vae.safetensors
@@ -637,7 +671,7 @@ max_bucket_reso = 1024
 resolution = 1024
 batch_size = 1
   [[datasets.subsets]]
-  image_dir = "<工作区>/素材区/角色-ROLE-比例版-<日期>"
+  image_dir = "D:/dsh/素材区/角色-ROLE-比例版-<日期>"
   num_repeats = 4
   caption_dropout_rate = 0.05
 ```
@@ -939,9 +973,9 @@ delicate facial features, elongated silhouette, detailed face
 **6) 取件 + 转格式 + 挂卡**
 
 ```powershell
-$env:PYTHONPATH='<ComfyUI父目录>\sd-scripts'
-& <ComfyUI父目录>\venv312\Scripts\python.exe <ComfyUI父目录>\sd-scripts\networks\convert_anima_lora_to_comfy.py `
-    <out>\ROLE-proportion-v2-000006.safetensors <ComfyUI父目录>\ComfyUI\models\loras\ROLE_v2.safetensors
+$env:PYTHONPATH='D:\paint\sd-scripts'
+& D:\paint\venv312\Scripts\python.exe D:\paint\sd-scripts\networks\convert_anima_lora_to_comfy.py `
+    <out>\ROLE-proportion-v2-000006.safetensors D:\paint\ComfyUI\models\loras\ROLE_v2.safetensors
 ```
 
 转完**重启 ComfyUI**（启动时扫 loras 并缓存），卡里 `lora` 字段写文件名**带 `.safetensors`**。
@@ -1145,9 +1179,9 @@ num_repeats = 14          # 特写是崩得最厉害的一档，重复给足
 | 后台启动的训练进程半路没了 | `Start-Process -RedirectStandardOutput` 的子进程活不过父进程；作业结束整树回收 | 长任务放普通调用里脱离启动，或让调用本身即任务 |
 | 日志几分钟不动，以为挂了 | 重定向到文件的 tqdm 分块刷盘 | 判活看三者：作业状态 + 进程资源 + 产物落盘 |
 | ComfyUI 报 `value_not_in_list` | 启动后才放进 `models\loras` 的 LoRA 不被识别（启动时扫描缓存） | 重启 ComfyUI；`lora_name` 带 `.safetensors` |
-| `convert_anima_lora_to_comfy.py` 报 `library` 找不到 | 脚本要在仓库根目录、`library` 在 `sys.path` | `$env:PYTHONPATH='<ComfyUI父目录>\sd-scripts'` 再跑 |
+| `convert_anima_lora_to_comfy.py` 报 `library` 找不到 | 脚本要在仓库根目录、`library` 在 `sys.path` | `$env:PYTHONPATH='D:\paint\sd-scripts'` 再跑 |
 | exit=1 但训练其实成功了 | PS 把 tqdm 的 stderr 当 `NativeCommandError` | 看产物与 `avr_loss`，别只看退出码；用 `Tee-Object` 收日志 |
-| toml 跑起来 0 张图 | `image_dir` 是绝对路径，目录被归档搬走 | 开训前 `Test-Path`；数据集现在放 `<工作区>\素材区\` |
+| toml 跑起来 0 张图 | `image_dir` 是绝对路径，目录被归档搬走 | 开训前 `Test-Path`；数据集现在放 `D:\dsh\素材区\` |
 | 画风件一挂就变特写 | 训练集取景偏斜 + caption 没标取景 | 补统一取景轴 + 提高分辨率重训（v1→v2 的修法） |
 | 画风件把裙子款式一起换掉 | 风格 caption 写了服装/身份词 | 风格件只写媒介与画风，服装词归角色件 |
 | 自训学不会某种媒介（纸纹/干笔） | 底模缺该先验，不是步数不够 | 换有先验的底模或叠参考件；别加步数硬怼 |
@@ -1185,7 +1219,7 @@ LoRA 的 840 张量按模块可分三段，用途不同：
 | 风格卡 | `dirname(cardsDir)\画风` | `<卡名>.json` |
 | 词库 | `dirname(cardsDir)\词库` | `<分类>.json`（一张卡一个文件，卡片里的 `cat` 与文件名一致最省心） |
 
-侧车 `sidecar_dirs.py` 的路由（8199；浏览器调用要带 `X-Console-Client: 1`）：
+侧车 `sidecar_dirs.py` 的路由（8202；浏览器调用要带 `X-Console-Client: 1`）：
 
 | 路由 | 作用 | 关键返回 |
 |---|---|---|
@@ -1288,7 +1322,7 @@ LoRA 的 840 张量按模块可分三段，用途不同：
 | `lib/app.js` | `dictGroups / dictGroupItems / dictOrdered / dictMoveEntry / dictRenameEntry / dictHideEntry / dictCardTargetCat / PR_HOME_CAT / capNoteOf / setCapNote / capPolOf / setCapPol / tagIndex`；`libTab()` 里的网格、拖拽、选中池、插入分流 |
 | `lib/dictcard.js` | `CapPairInput`（备注 + 标签 + 词性三键）、`PolKeys`、`DictCardEditor`（弹层） |
 | `sidecar_dirs.py` | `_kind_dir / _env_of / _dir_scan / _dir_write / _dir_del / _dir_split / _dir_clear`；`KIND_SUB = {'style':'画风','dict':'词库'}`、`ENV_KEYS`（每类卡片数组的键名） |
-| `tools/build_client.py` | `SOURCES = ('dict','presets','workflow','dictcard','app')`，段标记必须与顺序一致 |
+| `tools/build.mjs` | 从 `src/entry.mjs` 出发按 import 图收集，把每个 import 改写为 `const { X } = __r("src/y.mjs")`；**import 必须单行**，成环即 undefined（§23.4） |
 | `expander.py` | 路由注册：`GET /dir/list`，`POST /dir/write` `/dir/del` `/dir/split` `/dir/clear`（**必须挂在 `do_POST` 链、`elif p == '/save':` 之前**；挂进 `do_GET` 就是静默 404） |
 
 **硬规则（踩过两次）**：`app.js` 从 `condForSave` 起有一层历史错层——大段顶格代码其实在 `genTab` 的作用域里。`dictcard.js` 在**模块级**，它引用的每个符号都必须在模块级，否则就是 `xxx is not defined`（已修：`capNoteOf/setCapNote/capPolOf/setCapPol/tagIndex` 与 `PR_HOME_CAT/dictCardTargetCat`）。加新助手时先问一句「dictcard 会不会直接用到它」。
@@ -1297,16 +1331,16 @@ LoRA 的 840 张量按模块可分三段，用途不同：
 
 ```powershell
 # 模块级可见性（假 loader 跑真 bundle，打印 typeof；全 function/object 才算过）
-node <工作区>\日志\probe-client-scope.js <DSH目录>\.dsh\plugins\dsh-comfy-cards-next\plugin\lib\client.js
+node D:\dsh\日志\probe-client-scope.js D:\dshl\.dsh\plugins\dsh-comfy-console-merge\plugin\lib\client.js
 
 # 目录绑定：三个 kind 都要 200，并返回各自目录
-Invoke-RestMethod 'http://127.0.0.1:8199/dir/list?kind=dict' -Headers @{ 'X-Console-Client' = '1' } | Select-Object ok, count, dir
+Invoke-RestMethod 'http://127.0.0.1:8202/dir/list?kind=dict' -Headers @{ 'X-Console-Client' = '1' } | Select-Object ok, count, dir
 
 # 一卡一文件自检：每个 json 里只有一张卡
-(Get-ChildItem '<工作区>\本地绘画\词库' -Filter *.json | ForEach-Object { (Get-Content $_.FullName -Raw -Encoding UTF8 | ConvertFrom-Json).dictCards.Count }) -join ','
+(Get-ChildItem 'D:\dsh\本地绘画\词库' -Filter *.json | ForEach-Object { (Get-Content $_.FullName -Raw -Encoding UTF8 | ConvertFrom-Json).dictCards.Count }) -join ','
 
 # 组件渲染冒烟（编辑已有卡 / 新建卡 / 带词性输入行 / 三键）
-node <工作区>\日志\smoke-dictcard.js  <DSH目录>\.dsh\plugins\dsh-comfy-cards-next\plugin\lib\client.js
+node D:\dsh\日志\smoke-dictcard.js  D:\dshl\.dsh\plugins\dsh-comfy-console-merge\plugin\lib\client.js
 ```
 
 两条都过 + `check_contract.py` 15 项 PASS，再往生产目录同步。
@@ -1324,7 +1358,7 @@ node <工作区>\日志\smoke-dictcard.js  <DSH目录>\.dsh\plugins\dsh-comfy-ca
 | `cardsDir` | **空着会自动兜底**成 `<用户文档>\dsh-comfyui\角色卡`（0.7.68 起，`_default_cards_dir()` 自动创建）；想放别处就显式填 |
 | `pythonExe` | 侧车解释器；空则用 `<comfyRoot>\python_embeded\python.exe`，再不行用 `python.exe` |
 | `outputDir` / `saveDir` / `workDir` | 出图目录 / 保存目录 / 日志与 `client-err.log` 目录；`workDir` 空 = 插件目录下的 `work` |
-| `comfyPort` / `sidecarPort` | 默认 8188 / 8199。**改端口后前端也要跟着改**，见 19.3 |
+| `comfyPort` / `sidecarPort` | 默认 8188 / 8202。**改端口后前端也要跟着改**，见 19.3 |
 | `credsFile` | 空 = `~/.dsh/.credentials.yaml` |
 
 `install.ps1 -ComfyRoot <dir> [-PythonExe <python.exe>] [-CardsDir <dir>]` 会探测并写出一份 `config.json`（无 BOM）。**`cardsDir` 默认已改到「文档」下**（0.7.68 起）：旧版默认放插件目录 `work\cards`，插件升级会整目录覆盖，卡会跟着没。
@@ -1333,13 +1367,13 @@ node <工作区>\日志\smoke-dictcard.js  <DSH目录>\.dsh\plugins\dsh-comfy-ca
 
 | 位置 | 内容 | 性质 |
 |---|---|---|
-| `install.ps1` / `sidecar_state.py` / `lib/index.js` | `E:/D:/C:/F:\ComfyUI_windows_portable`、`~/Desktop/…`、`<ComfyUI父目录>\venv312` | **探测候选**，命中才用；都不命中就报错要求填 `config.json` |
+| `install.ps1` / `sidecar_state.py` / `lib/index.js` | `E:/D:/C:/F:\ComfyUI_windows_portable`、`~/Desktop/…`、`D:\paint\venv312` | **探测候选**，命中才用；都不命中就报错要求填 `config.json` |
 | `sidecar_routes.py` | `127.0.0.1:8083/11434/1234/8080/8000/5001/5000/8001/8081/8090` | 本地 LLM 端口探测清单 |
-| `sidecar_comfy.py` / `sidecar_config.py` / `sidecar_state.py` 的 docstring | `<ComfyUI父目录>\…` | 注释里讲历史原因，不参与逻辑 |
+| `sidecar_comfy.py` / `sidecar_config.py` / `sidecar_state.py` 的 docstring | `D:\paint\…` | 注释里讲历史原因，不参与逻辑 |
 | `CHANGELOG.md` / `README.md` | 大量本机路径 | 文档 |
 | `skills/comfyui-cards/scripts/train.ps1` | `-Ckpt -Vae -Qwen3 -VPy -Trainer` 的默认值指向作者机器 | **必传参**：缺一个就在开跑前 `Fail` |
-| `skills/comfyui-cards/scripts/style_check.py` | 默认数据集 `<工作区>\训练区\素材\…` | 第一个参数覆盖即可 |
-| `tools/update.ps1` | 原来默认 `<DSH目录>\.dsh\plugins\…` | 0.7.68 起改按 `$PSScriptRoot\..` 推 |
+| `skills/comfyui-cards/scripts/style_check.py` | 默认数据集 `D:\dsh\训练区\素材\…` | 第一个参数覆盖即可 |
+| `tools/update.ps1` | 原来默认 `D:\dshl\.dsh\plugins\…` | 0.7.68 起改按 `$PSScriptRoot\..` 推 |
 
 ### 19.3 前端端口（0.7.68 起可覆盖）
 
@@ -1347,12 +1381,12 @@ node <工作区>\日志\smoke-dictcard.js  <DSH目录>\.dsh\plugins\dsh-comfy-ca
 
 ```js
 // 优先级：window.__DSH_CUI__ → localStorage → 本机默认
-window.__DSH_CUI__ = { comfyUrl: "http://127.0.0.1:8188", sidecarUrl: "http://127.0.0.1:8199" };
+window.__DSH_CUI__ = { comfyUrl: "http://127.0.0.1:8188", sidecarUrl: "http://127.0.0.1:8202" };
 // 或者控制台里：
 localStorage.setItem("dsh-comfyui-console/ports", JSON.stringify({ comfy: "http://10.0.0.5:8188", sidecar: "http://127.0.0.1:8299" }));
 ```
 
-改完刷新页面（Ctrl+F5）。都没设就是 `127.0.0.1:8188` / `127.0.0.1:8199`。
+改完刷新页面（Ctrl+F5）。都没设就是 `127.0.0.1:8188` / `127.0.0.1:8202`。
 
 ### 19.4 换机器落地顺序
 
@@ -1401,7 +1435,7 @@ Invoke-RestMethod ('http://127.0.0.1:' + $cfg.sidecarPort + '/dir/list?kind=dict
 
 - **有进度**：每秒刷 `正在解析 <文件> · 12s · 已传 43% · 侧车处理中（v0.7.73）`，卡住时一眼看出卡在「传」还是「解析」
 - **有超时**：`max(180s, 包MB × 8s)`，175MB 包 ≈ 23 分钟上限；超时直接报「超时 Ns 没返回」
-- **错误显式**：HTTP 非 200、返回不是 JSON、`onerror`（连不上 8199）、`onabort` 都落成 `导入失败：<原因>（v…）`，并写 `client-err.log`
+- **错误显式**：HTTP 非 200、返回不是 JSON、`onerror`（连不上 8202）、`onabort` 都落成 `导入失败：<原因>（v…）`，并写 `client-err.log`
 - **上传上限**：`.dslcard` 二进制上传上限从 256MB 抬到 **1GB**（`expander.py` 的 `MAX_BODY_UPLOAD`）；超限现在直接回 `{"ok":false,"error":"body 过大: N 字节（该接口上限 1073741824）"}`
 
 侧车每次解包都往 `plugin/work/unpack.log` 追加一行（同时打 stdout）：
@@ -1410,7 +1444,7 @@ Invoke-RestMethod ('http://127.0.0.1:' + $cfg.sidecarPort + '/dir/list?kind=dict
 [unpack 2026-10-22 21:20:11] 87.6 MB 0.16s auto=0 ok=True card=STYLE v2 · 纯新件 err=
 ```
 
-排查顺序：① 看这行有没有出现 —— 没出现＝请求没到侧车（前端/端口/侧车没起）；出现了且 `ok=False`，看 `err=`；② `127.0.0.1:8199` 是否在听；③ 面板消息里的 `已传 x%` 卡在一位数＝上传通道问题（防火墙/代理拦了 localhost POST）；④ `ok=True` 但面板不回＝前端异常，看 DevTools Console 与 `client-err.log`。
+排查顺序：① 看这行有没有出现 —— 没出现＝请求没到侧车（前端/端口/侧车没起）；出现了且 `ok=False`，看 `err=`；② `127.0.0.1:8202` 是否在听；③ 面板消息里的 `已传 x%` 卡在一位数＝上传通道问题（防火墙/代理拦了 localhost POST）；④ `ok=True` 但面板不回＝前端异常，看 DevTools Console 与 `client-err.log`。
 
 读这个日志别用 `Get-Content` 默认编码（PS 5.1 会按 GBK 读成乱码）：`Get-Content <path> -Tail 5 -Encoding UTF8`。
 
@@ -1498,15 +1532,15 @@ CLIPLoader(qwen_3_06b_base, type=qwen_image) + VAELoader(qwen_image_vae)
 
 ### 21.4 改完必须重建
 
-前端包是 6 份源码 `dict / presets / workflow / dictcard / online_models / app` 拼成的 `lib/client.js`。**改任何一份都要重建**，否则浏览器加载的还是旧包：
+前端包是由 `src/**/*.mjs`（49 个 ESM 模块）打包成的单文件 `lib/client.js`。**改任何一份都要重建 + 重启 `dsh web`**，否则浏览器加载的还是旧包（ESM 缓存按进程，刷新页面不够）：
 
 ```powershell
-node tools/build_client.mjs
+node tools/build.mjs
 ```
 
 改完浏览器要 **Ctrl+Shift+R** 硬刷新。
 
-## 22. 侧车接口（端口 8199）
+## 22. 侧车接口（端口 8202）
 
 ### 22.1 鉴权
 
@@ -1521,7 +1555,7 @@ token 在 `日志\comfyui-console-解析\work\sidecar-token.txt`。
 ### 22.2 自检
 
 ```powershell
-(Invoke-WebRequest 'http://127.0.0.1:8199/version' -UseBasicParsing -Headers $h).Content
+(Invoke-WebRequest 'http://127.0.0.1:8202/version' -UseBasicParsing -Headers $h).Content
 # loaded / disk / stale —— stale=True 说明磁盘有新包但进程还在跑旧的，需重启
 ```
 
@@ -1549,7 +1583,7 @@ token 在 `日志\comfyui-console-解析\work\sidecar-token.txt`。
 
 ```powershell
 # 词库状态（浏览器里不带 token 也通，脚本要带）
-(Invoke-WebRequest 'http://127.0.0.1:8199/dictionary/status' -UseBasicParsing -Headers $h).Content
+(Invoke-WebRequest 'http://127.0.0.1:8202/dictionary/status' -UseBasicParsing -Headers $h).Content
 
 # 身份控制解析：把卡的 conditioning 与画布尺寸丢进去，看 resolved / degraded / blocked
 # POST /lllite/resolve  {dir, card, framing, canvas:[1024,1408]}
@@ -1562,7 +1596,113 @@ token 在 `日志\comfyui-console-解析\work\sidecar-token.txt`。
 
 ```powershell
 $json = '{"dir":"...","card":"..."}'
-Invoke-WebRequest 'http://127.0.0.1:8199/lllite/resolve' -Method Post \
+Invoke-WebRequest 'http://127.0.0.1:8202/lllite/resolve' -Method Post \
   -Body ([Text.Encoding]::UTF8.GetBytes($json)) -ContentType 'application/json' -Headers $h
 ```
 
+
+## 23. 构建与门禁（0.9 起）
+
+### 23.1 改哪里 → 走哪条链路生效
+
+**这一节是本文档最容易踩空的地方。** 前端包是**单文件产物**，改源码不重建等于没改；
+重建了不重启 `dsh web` 也等于没改（ESM 缓存是**按进程**的，浏览器刷新不够）。
+
+| 改了 | 必须做 | 做不到会怎样 |
+|---|---|---|
+| `src\**\*.mjs` | ① `node tools/build.mjs` ② **重启 `dsh web`** ③ 浏览器 Ctrl+Shift+R | 界面完全不变，且**没有任何报错** |
+| `lib\index.js` | 重启 `dsh web` | 插件挂载逻辑还是旧的 |
+| `py\*.py`（侧车） | 停 8202 的 PID 后重新拉起 | 接口行为还是旧的 |
+| `config.json` | 重启侧车（`comfyRoot` / `cardsDir` 改了还要重启 ComfyUI） | 侧车读的仍是旧配置 |
+| `tools\build.mjs` | 重建 + 重启 | — |
+| `tests\*.mjs` | 直接跑，不需要构建 | — |
+
+```powershell
+# 重建（包根 plugin/ 下执行）
+node tools/build.mjs
+node tools/build.mjs --check      # 只比对产物与源码是否一致，不写盘
+
+# 全套门禁
+node tests/run-all.mjs
+```
+
+**不要用 `?rev=N` 之类的查询串当缓存键** —— 对以 `./` 开头的 insert name，
+`@deepseek-ai/dsh-app-boot` 会把整串当文件系统路径，`?` 被编码成 `%3F`，
+Node 去找字面文件名 `xxx.js?rev=2`，profile 直接启动失败。
+
+### 23.2 十九项门禁（`node tests/run-all.mjs`）
+
+| 门禁 | 抓什么 |
+|---|---|
+| 构建一致性 | `lib/client.js` 与 `src` 是否同步（`--check` 同一件事） |
+| 导出契约 | 每个 `import { X }` 在目标模块里确有 export |
+| 无循环依赖 | 建图找环。**成环即红**，理由见 23.4 |
+| 孤儿模块 | 源码有、产物没有的模块必须显式登记（按 import 图收集会静默漏掉） |
+| 产物语法 | 产物能否被 JS 解析 |
+| legacy 逐字节 | 旧版 `lib/app.js` 的特征行是否都还在产物里（防功能回退） |
+| 装载 + 契约 | 假 loader 跑真产物，`inject()` 可调用 |
+| 数据模块 / store 与槽 | 数据层与插槽机制 |
+| 存档与词库视图 | 词库小卡片 |
+| 出图工作流 | workflow 提交链 |
+| 组件渲染 | 10 个核心组件试渲染 |
+| pv 组件挂载 | 预览页组件 |
+| 全页面渲染 | **84 个组件**真渲染，递归扫渲染树找 `type === undefined` |
+| 模型库面板 | 在线模型库面板 |
+| **插槽注册** | 真跑 `apply(ctx)`，验宿主 `slots.register` 收到的组件 |
+| 卡片数据层 / 模型库与分支 | 卡与分支逻辑 |
+
+### 23.3 打包器（`tools/build.mjs`）的三条硬约束
+
+**违反任一条不会构建失败，只会在运行时炸。**
+
+1. **`import` 必须写单行。** 打包器的 import 正则是单行的，多行 `import {\n …\n} from '…'`
+   不会被改写，会**原样漏进产物** → 产物语法错误。
+2. **`let` 导出不能被别的模块赋值。** 产物里 import 是模块顶部的
+   `const { X } = __r("src/y.mjs")`，跨模块写它就是
+   `TypeError: Assignment to constant variable`。要跨模块改状态，必须走 `getX()` / `setX()`。
+3. **不能有循环依赖。** 见下。
+
+### 23.4 循环依赖 = 永久 undefined（React #130 白屏的真正根因）
+
+打包器把 import 改写成模块顶部的：
+
+```js
+const { TabBoundary } = __r("src/app.mjs");
+```
+
+**这不是 live binding。** 两个模块成环时，先执行的那个回头拿对方，拿到的是
+「已放进缓存、但还没填充」的空 exports 对象 —— 解构出来全是 `undefined`，**而且是永久的**。
+
+2026-12-01 的白屏就是这么来的：
+
+```
+plugin.mjs → __r(app.mjs) → __r(pages/console.mjs) → __r(app.mjs) ← 空对象
+console.mjs: TabBoundary = undefined
+Console 渲染到 h(TabBoundary, …) → createElement(undefined) → React #130
+→ RootBoundary 接住 → 整页只剩「Comfy Cards Next 整体崩了」
+```
+
+**症状特征**：整页白屏，`Minified React error #130 ... args[]=undefined`，
+报错栈落在 DSH 自己的 `assets/index-*.js` 里，**跟插件源码一个字都不沾**。
+刷新、重启都一样。静态的 export 检查全部通过 —— 因为源码里 `TabBoundary` 确实 export 了。
+
+**修复原则不是「让环也能跑」，而是消灭环**：
+
+| 环 | 处理方式 |
+|---|---|
+| `app.mjs ↔ pages/console.mjs` | 边界与崩溃取证拆到 `src\core\boundary.mjs`（只依赖 `ui/react` + `ui/styles`，不回头） |
+| UI 模块 → `plugin.mjs` | 多半是**死 import**（模块自己定义了同名函数），直接删 |
+| 两个模块互相要对方的纯函数 | 拆到零依赖的小模块（`ui/inpaint-mask.mjs`、`ui/regional-colors.mjs`、`ui/workflow/shared.mjs`） |
+
+排查顺序：`node tests/cycles.mjs` → 看是哪条边反向依赖了入口 → 优先怀疑
+`import { apply } from '../plugin.mjs'` 这类**没人用的**反向引用。
+
+### 23.5 换机器后第一件事
+
+```powershell
+cd <插件目录>\plugin
+node tools/build.mjs --check     # 产物是否与源码同步
+node tests/run-all.mjs           # 19 项是否全绿
+```
+
+两道都过再谈出图。门禁红了先修门禁，不要直接去看界面 —— 白屏的时候界面上什么线索都没有。

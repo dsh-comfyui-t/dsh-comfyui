@@ -28,8 +28,10 @@ import sys
 import time
 
 PLUGIN_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # plugin\
-PKG_DIR = os.path.dirname(PLUGIN_DIR)                                     # dsh-comfy-cards-next\
-ARCHIVE = os.path.join(PKG_DIR, "_archive")
+# _archive 就在 plugin\ 下面。原来多上提了一级指到 _archive 的父目录（那里根本没有
+# _archive），于是「删构建备份 / 清 pycache / 裁归档」三步全部空转，还会在包外
+# 新建一个 _archive\logs 写状态。
+ARCHIVE = os.path.join(PLUGIN_DIR, "_archive")
 STATE = os.path.join(ARCHIVE, ".last-cleanup.json")
 LOG_DIR = os.path.join(ARCHIVE, "logs")
 
@@ -37,9 +39,10 @@ DEFAULT_DAYS = 30
 KEEP_BUILDS = 2       # _archive\build 下最多留几份构建备份
 KEEP_WORK_LOGS = 2    # plugin\work 下每类日志最多留几个轮转文件
 
-# 过程产物目录：绘画侧的过程图（对照/候选/失败/草稿），不属于交付物
+# 过程产物目录：绘画侧的过程图（对照/候选/失败/草稿），不属于交付物。
+# 不写死本机路径：由环境变量指定，未设置时这一项自动跳过（空串过不了 isdir）。
 PROCESS_DIRS = [
-    os.path.join(os.environ.get('DSH_HOME', ''), '训练区', '过程'),
+    os.environ.get("DSH_PROCESS_DIR", ""),
 ]
 
 # 无论过期多久都不删的东西（命中即跳过）
@@ -48,6 +51,26 @@ PROTECT_NAMES = {
     "cordis.patch.yml", "dictionary_seed.json", "README.md", "CHANGELOG.md",
 }
 PROTECT_EXT = {".dslcard", ".safetensors", ".ckpt", ".pt", ".pth", ".gguf", ".sft"}
+
+
+def _resolve_work_dir():
+    """侧车的运行日志在哪，由 config.json 的 workDir 决定；包内 work\\ 一般不存在。
+
+    优先级：config.json 的 workDir > 环境变量 DSH_WORK_DIR > PLUGIN_DIR\\work（老布局兜底）。
+    """
+    try:
+        cfg_path = os.path.join(PLUGIN_DIR, "config.json")
+        if os.path.isfile(cfg_path):
+            with open(cfg_path, "r", encoding="utf-8", errors="replace") as fh:
+                wd = str((json.load(fh) or {}).get("workDir") or "").strip()
+            if wd:
+                return wd
+    except Exception:
+        pass
+    env = os.environ.get("DSH_WORK_DIR", "").strip()
+    if env:
+        return env
+    return os.path.join(PLUGIN_DIR, "work")
 
 
 def _log(path, line):
@@ -166,7 +189,9 @@ def plan(days):
         notes.append("_archive\\pycache：编译缓存全部回收")
 
     # 4) 插件 work 目录日志：轮转文件留最近若干个
-    work = os.path.join(PLUGIN_DIR, "work")
+    # 真实日志位置由 config.json 的 workDir 决定，包内的 work\ 通常不存在。
+    # 原来写死 PLUGIN_DIR\work，于是第 4 步永远空转、日志无界增长。
+    work = _resolve_work_dir()
     if os.path.isdir(work):
         for stem in ("sidecar.out.log", "sidecar.err.log", "host-plugin.log"):
             cand = []
